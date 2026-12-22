@@ -172,7 +172,7 @@ public class Bridge {
 
     @JavascriptInterface
     public void speechOfflineDownload(final String bcp) {
-        main.post(new Runnable() { public void run() { OfflineSpeech.download(Bridge.this, bcp); } });
+        main.post(new Runnable() { public void run() { noLocal.remove(bcp); OfflineSpeech.download(Bridge.this, bcp); } });
     }
 
     // ================= imprimir o guardar en PDF =================
@@ -369,10 +369,17 @@ public class Bridge {
     // Si el reconocimiento por internet falla por la red, durante un minuto se usa el del móvil
     long localUntil = 0;
 
+    // Idiomas que el móvil no tiene descargados para dictar sin internet: con ellos se usa siempre el normal
+    final Set<String> noLocal = new HashSet<String>();
+
     void doStartListening(int sid, String bcp, boolean preferOffline, boolean continuous) {
+        startListening(sid, bcp, preferOffline, continuous, 0);
+    }
+
+    void startListening(int sid, String bcp, boolean preferOffline, boolean continuous, int tries) {
         speechSession = sid;
         boolean noNet = preferOffline || System.currentTimeMillis() < localUntil || !OfflineSpeech.online(activity);
-        boolean wantLocal = noNet && OfflineSpeech.available(activity);
+        boolean wantLocal = noNet && !noLocal.contains(bcp) && OfflineSpeech.available(activity);
         if (!hasMicPermission()) {
             sttEvent(sid, "error", null, "permission", 0);
             sttEvent(sid, "end", null, null, 0);
@@ -394,7 +401,7 @@ public class Bridge {
             } else {
                 recognizer.cancel();
             }
-            recognizer.setRecognitionListener(new Listener(sid, bcp, continuous, wantLocal));
+            recognizer.setRecognitionListener(new Listener(sid, bcp, continuous, wantLocal, tries));
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, bcp);
@@ -493,10 +500,12 @@ public class Bridge {
         final String bcp;
         final boolean continuous;
         final boolean local;
+        final int tries;
         boolean finished = false;
         boolean heard = false;
 
-        Listener(int sid, String bcp, boolean continuous, boolean local) {
+        Listener(int sid, String bcp, boolean continuous, boolean local, int tries) {
+            this.tries = tries;
             this.sid = sid;
             this.bcp = bcp;
             this.continuous = continuous;
@@ -524,16 +533,27 @@ public class Bridge {
             finished = true;
             boolean net = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
                     || error == SpeechRecognizer.ERROR_SERVER;
-            if (net && !local && OfflineSpeech.available(activity)) {
-                localUntil = System.currentTimeMillis() + 60000;
-                // Si aún no se había reconocido nada, se sigue con el del móvil sin molestar
-                if (!heard && sid == speechSession) {
-                    main.post(new Runnable() { public void run() { if (sid == speechSession) doStartListening(sid, bcp, true, continuous); } });
-                    return;
-                }
-            }
             String code = errorName(error);
-            if (local && "language".equals(code)) code = "languageoffline";
+            boolean noPack = local && "language".equals(code);
+            boolean change = false;
+            if (net && !local && !noLocal.contains(bcp) && OfflineSpeech.available(activity)) {
+                // Falla internet: durante un minuto se dicta con el reconocimiento del móvil
+                localUntil = System.currentTimeMillis() + 60000;
+                change = true;
+            } else if (noPack) {
+                // El móvil no tiene ese idioma descargado: se prueba con el reconocimiento normal
+                noLocal.add(bcp);
+                localUntil = 0;
+                change = true;
+            }
+            // Si aún no se había reconocido nada, se cambia de uno a otro sin molestar (una sola vez)
+            if (change && !heard && tries == 0 && sid == speechSession) {
+                main.post(new Runnable() {
+                    public void run() { if (sid == speechSession) startListening(sid, bcp, false, continuous, 1); }
+                });
+                return;
+            }
+            if (noPack || (net && !local && noLocal.contains(bcp) && !OfflineSpeech.online(activity))) code = "languageoffline";
             sttEvent(sid, "error", null, code, 0);
             sttEvent(sid, "end", null, null, 0);
         }

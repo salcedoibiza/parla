@@ -81,7 +81,7 @@ class OfflineSpeech {
                 @Override
                 public void onSupportResult(RecognitionSupport s) {
                     String st = "unsupported";
-                    if (has(s.getInstalledOnDeviceLanguages(), bcp)) st = "installed";
+                    if (has(s.getInstalledOnDeviceLanguages(), bcp)) { st = "installed"; b.noLocal.remove(bcp); }
                     else if (has(s.getPendingOnDeviceLanguages(), bcp)) st = "pending";
                     else if (has(s.getSupportedOnDeviceLanguages(), bcp)) st = "downloadable";
                     emit(b, bcp, st);
