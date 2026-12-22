@@ -21,3 +21,5 @@ Traductor de conversación: cada uno en su móvil, cada uno en su idioma.
     (`web/public/mt-worker.js`, `web/src/core/mt.js`). Los modelos se descargan de la copia pública
     `midudev/firefox-translations` en Hugging Face. La lista de modelos (`web/src/core/mtindex-data.js`)
     se genera con `tools/mtindex.mjs` a partir del registro de Mozilla.
+
+**Para seguir desarrollando:** lee [HANDOFF.md](HANDOFF.md) (decisiones del dueño, arquitectura, cómo compilar, firmar y publicar, y lo pendiente).
