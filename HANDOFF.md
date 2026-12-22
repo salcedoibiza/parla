@@ -111,7 +111,7 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
 - Interfaz en español (las claves de `t()` son el texto en español). El inglés está escrito a mano en
   `core/i18n-en.js`; los demás idiomas se traducen solos la primera vez y se guardan.
   `node tools/keys.mjs missing` dice qué textos faltan en inglés.
-- Diagnóstico: Ajustes → «Enviar diagnóstico» copia un registro para mandárselo al desarrollador.
+- Diagnóstico: en «Acerca de Parla» hay un botón «Enviar» que comparte un registro de lo que ha pasado; si no conecta a una sesión, sale también un aviso con «Enviar diagnóstico».
 
 ### Android (`android/`)
 - `MainActivity.java`: WebView que sirve la web desde `assets/www` en
