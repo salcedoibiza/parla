@@ -15,6 +15,8 @@ Traductor de conversación: cada uno en su móvil, cada uno en su idioma.
 - Con internet: el traductor web de Google.
 - En el propio dispositivo (al momento y sin internet):
   - App Android: ML Kit de Google.
+  - Móviles compatibles: Gemini Nano, el modelo de Google que llevan dentro.
+  - Chrome (ordenador y Android desde la versión 161): su traductor integrado.
   - Web, y en la app los idiomas que ML Kit no tiene (euskera, serbio): los modelos de
     [Firefox Translations](https://github.com/mozilla/translations) de Mozilla (MPL-2.0),
     con el motor [Bergamot](https://github.com/browsermt/bergamot-translator) (MPL-2.0) en WebAssembly
