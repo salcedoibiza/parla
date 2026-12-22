@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FFFFFF</color>
+    <color name="bg">#F1F4F9</color>
     <color name="icon_bg">#4F46E5</color>
     <style name="ParlaTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>

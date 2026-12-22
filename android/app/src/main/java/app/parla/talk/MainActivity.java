@@ -38,6 +38,10 @@ public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
 
+    // Los mismos fondos que la web (--bg en styles.css)
+    static final String BG_LIGHT = "#F1F4F9";
+    static final String BG_DARK = "#0C1424";
+
     static final int REQ_MIC = 101;
     static final int REQ_WEB_PERM = 102;
     static final int REQ_FILE = 201;
@@ -56,7 +60,7 @@ public class MainActivity extends Activity {
         applyInitialBars();
 
         web = new WebView(this);
-        web.setBackgroundColor(isSystemDark() ? Color.parseColor("#0B0B0F") : Color.WHITE);
+        web.setBackgroundColor(Color.parseColor(isSystemDark() ? BG_DARK : BG_LIGHT));
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -71,7 +75,8 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setUserAgentString(s.getUserAgentString() + " ParlaApp/" + Bridge.VERSION);
-        WebView.setWebContentsDebuggingEnabled(true);
+        // Nadie puede inspeccionar la app conectando un cable, salvo en compilaciones de prueba
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         bridge = new Bridge(this, web);
         web.addJavascriptInterface(bridge, "ParlaNative");
@@ -325,7 +330,7 @@ public class MainActivity extends Activity {
 
     void applyInitialBars() {
         boolean dark = isSystemDark();
-        setBars(dark ? Color.parseColor("#0B0B0F") : Color.WHITE, !dark);
+        setBars(Color.parseColor(dark ? BG_DARK : BG_LIGHT), !dark);
     }
 
     void setBars(int color, boolean darkIcons) {

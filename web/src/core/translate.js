@@ -4,11 +4,73 @@
 import { native, onNative } from './native.js';
 import { log } from './log.js';
 import { canLocal, translateLocal, translateLocalMany } from './localtr.js';
+import { canNano, translateNano } from './nano.js';
 
 const cache = new Map();
 const inflight = new Map();
 const detected = new Map();
 const CACHE_MAX = 1500;
+
+// ---------- descanso cuando un servicio nos limita ----------
+// Si Google (u otro) responde "demasiadas peticiones", se deja de insistir un rato: mientras tanto
+// traduce el propio móvil o el servicio de reserva. Cada vez que repite, el descanso es más largo.
+class LimitError extends Error {}
+const LIMIT_CODES = new Set([403, 429, 503]);
+const gates = { google: { until: 0, strikes: 0, slow: 0 }, dict: { until: 0, strikes: 0, slow: 0 }, memory: { until: 0, strikes: 0, slow: 0 } };
+
+export function serviceResting(name = 'google') { return Date.now() < gates[name].until; }
+
+function rest(name, ms) {
+  const g = gates[name];
+  g.strikes = Math.min(g.strikes + 1, 5);
+  g.until = Date.now() + Math.min(10 * 60000, ms * 2 ** (g.strikes - 1));
+  log('translate rest', name, Math.round((g.until - Date.now()) / 1000), 's');
+}
+
+async function through(name, fn) {
+  const g = gates[name];
+  if (serviceResting(name)) throw new LimitError(`${name} resting`);
+  try {
+    const out = await fn();
+    g.strikes = 0;
+    g.slow = 0;
+    return out;
+  } catch (e) {
+    // Varias peticiones van a la vez: solo cuenta la primera que avisa del límite
+    if (serviceResting(name)) throw e;
+    if (e instanceof LimitError) rest(name, 30000);
+    else if (e && e.message === 'timeout' && ++g.slow >= 3) { g.slow = 0; rest(name, 10000); }
+    throw e;
+  }
+}
+
+function checkStatus(res, name) {
+  if (res.ok) return;
+  if (LIMIT_CODES.has(res.status)) throw new LimitError(`${name} ${res.status}`);
+  throw new Error(`${name} ${res.status}`);
+}
+
+/** Parte un texto largo por frases (o por palabras) en trozos de como mucho `max` según `size`. */
+export function splitText(text, max, size = (s) => s.length) {
+  if (size(text) <= max) return [text];
+  const out = [];
+  let cur = '';
+  const add = (piece) => {
+    if (cur && size(cur + piece) > max) { out.push(cur); cur = ''; }
+    cur += piece;
+  };
+  for (const sentence of text.match(/[^.!?…。！？\n]+[.!?…。！？\n]*\s*|[.!?…。！？\n]+\s*/g) || [text]) {
+    if (size(sentence) <= max) { add(sentence); continue; }
+    for (const word of sentence.match(/\S+\s*|\s+/g) || [sentence]) {
+      if (size(word) <= max) { add(word); continue; }
+      // Idiomas sin espacios o palabras larguísimas
+      for (const ch of word) add(ch);
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+const bytes = (s) => new TextEncoder().encode(s).length;
 let seq = 0;
 const pending = new Map();
 
@@ -17,7 +79,8 @@ onNative((ev) => {
   const p = pending.get(ev.id);
   if (!p) return;
   pending.delete(ev.id);
-  if (ev.ok) p.resolve(ev.text); else p.reject(new Error(ev.error || 'translate failed'));
+  if (ev.ok) p.resolve(ev.text);
+  else p.reject(/http (403|429|503)/.test(ev.error || '') ? new LimitError(ev.error) : new Error(ev.error || 'translate failed'));
 });
 
 function nativeTranslate(text, sl, tl) {
@@ -57,7 +120,7 @@ async function gtx(text, sl, tl, ms = 4000) {
   } else {
     res = await withTimeout(fetch(`${url}&q=${encodeURIComponent(text)}`), ms);
   }
-  if (!res.ok) throw new Error(`gtx ${res.status}`);
+  checkStatus(res, 'gtx');
   const data = await res.json();
   const segs = data && data[0];
   if (!Array.isArray(segs)) throw new Error('gtx format');
@@ -68,7 +131,7 @@ async function gtx(text, sl, tl, ms = 4000) {
 async function chromeDict(text, sl, tl) {
   const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
   const res = await withTimeout(fetch(url), 6000);
-  if (!res.ok) throw new Error(`dict ${res.status}`);
+  checkStatus(res, 'dict');
   const data = await res.json();
   // Formatos posibles: ["texto"] | [["texto","es"]] | {sentences:[{trans}]}
   if (Array.isArray(data)) {
@@ -80,12 +143,24 @@ async function chromeDict(text, sl, tl) {
   throw new Error('dict format');
 }
 
+// MyMemory admite 500 bytes por petición: los textos largos se traducen por partes
 async function myMemory(text, sl, tl) {
+  const parts = splitText(text, 480, bytes);
+  if (parts.length > 12) throw new Error('mymemory too long');
+  const out = [];
+  for (const p of parts) out.push(await myMemoryOne(p.trim(), sl, tl));
+  return out.join(' ');
+}
+
+async function myMemoryOne(text, sl, tl) {
   const s = sl === 'auto' ? 'autodetect' : sl;
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=${encodeURIComponent(s)}|${encodeURIComponent(tl)}`;
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(s)}|${encodeURIComponent(tl)}`;
   const res = await withTimeout(fetch(url), 6000);
+  checkStatus(res, 'mymemory');
   const data = await res.json();
   const out = data && data.responseData && data.responseData.translatedText;
+  // Al agotar el cupo diario responde con un aviso en lugar de la traducción
+  if (Number(data && data.responseStatus) === 429 || /^MYMEMORY WARNING/i.test(out || '')) throw new LimitError('mymemory quota');
   if (!out) throw new Error('mymemory');
   return out;
 }
@@ -115,17 +190,28 @@ export function warmUp() {
   gtx('hola', 'es', 'en', 6000).catch(() => {});
 }
 
-async function doTranslate(src, sl, tl) {
+async function gtxLong(text, sl, tl) {
+  const parts = splitText(text, 4000);
+  if (parts.length === 1) return gtx(text, sl, tl);
+  const out = [];
+  for (const p of parts) out.push(await gtx(p, sl, tl, 8000));
+  return out.join(' ');
+}
+
+async function doTranslate(src, sl, tl, live) {
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-  const local = canLocal(sl, tl) ? [() => translateLocal(src, sl, tl, 5000)] : [];
-  // Sin conexión, directamente la traducción del móvil
-  const attempts = offline ? [...local] : [];
-  attempts.push(() => gtx(src, sl, tl));
-  if (native && !override) attempts.push(() => nativeTranslate(src, sl, tl));
-  if (!offline) attempts.push(...local);
-  if (!override) {
-    attempts.push(() => chromeDict(src, sl, tl));
-    attempts.push(() => myMemory(src, sl, tl));
+  // En el móvil: Gemini Nano si lo hay (más natural) y, si no, el traductor de siempre
+  const local = [];
+  if (!live && canNano(sl, tl)) local.push(() => translateNano(src, sl, tl));
+  if (canLocal(sl, tl)) local.push(() => translateLocal(src, sl, tl, 5000));
+  const google = [() => through('google', () => gtxLong(src, sl, tl))];
+  // Lo que se traduce mientras alguien habla no gasta los servicios de reserva
+  if (native && !override && !live) google.push(() => through('google', () => nativeTranslate(src, sl, tl)));
+  // Sin conexión, o si Google nos ha limitado, primero la traducción del móvil
+  const attempts = offline || serviceResting() ? [...local, ...google] : [...google, ...local];
+  if (!override && !live) {
+    attempts.push(() => through('dict', () => chromeDict(src, sl, tl)));
+    attempts.push(() => through('memory', () => myMemory(src, sl, tl)));
   }
   let lastErr = null;
   for (const a of attempts) {
@@ -141,23 +227,24 @@ async function doTranslate(src, sl, tl) {
 
 /**
  * Traduce un texto. sl/tl son códigos del traductor (ver langs.js -> tr). sl puede ser 'auto'.
+ * live: texto a medias mientras alguien habla (no usa los servicios de reserva).
  */
-export function translate(text, sl, tl) {
+export function translate(text, sl, tl, { live = false } = {}) {
   const src = String(text || '').trim();
   if (!src) return Promise.resolve('');
   if (sl === tl) return Promise.resolve(src);
   const key = keyOf(src, sl, tl);
   if (cache.has(key)) return Promise.resolve(cache.get(key));
   // Si ya se está traduciendo lo mismo, se espera a esa misma petición
-  if (inflight.has(key)) return inflight.get(key);
-  const p = doTranslate(src, sl, tl)
+  if (inflight.has(key)) return live ? inflight.get(key) : inflight.get(key).catch(() => doTranslate(src, sl, tl, false));
+  const p = doTranslate(src, sl, tl, live)
     .then((out) => {
       cache.set(key, out);
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
       return out;
     })
     .catch((e) => {
-      log('translate failed', sl, tl, e && e.message);
+      if (!live) log('translate failed', sl, tl, e && e.message);
       throw e;
     })
     .finally(() => inflight.delete(key));
@@ -213,11 +300,11 @@ export async function translateLines(lines, sl, tl) {
  * Traducción rápida para enseñar al momento: en el móvil si se puede (casi instantánea);
  * si no, la de Google.
  */
-export function translateFast(text, sl, tl) {
+export function translateFast(text, sl, tl, opts) {
   const src = String(text || '').trim();
   if (!src) return Promise.resolve('');
   const done = cachedTranslation(src, sl, tl);
   if (done) return Promise.resolve(done);
-  if (canLocal(sl, tl)) return translateLocal(src, sl, tl, 2500).catch(() => translate(src, sl, tl));
-  return translate(src, sl, tl);
+  if (canLocal(sl, tl)) return translateLocal(src, sl, tl, 2500).catch(() => translate(src, sl, tl, opts));
+  return translate(src, sl, tl, opts);
 }

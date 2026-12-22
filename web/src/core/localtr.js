@@ -1,12 +1,14 @@
 // Traducción en el propio dispositivo: casi instantánea y sin internet.
-// Hay dos motores y se elige solo:
+// Hay tres motores y se elige solo:
 //  - App de Android: ML Kit de Google, muy ligero (unos 30 MB por idioma y poca memoria).
 //  - Web, y en la app los idiomas que ML Kit no tiene (euskera, serbio): los modelos de
 //    Firefox Translations de Mozilla (ver mt.js), de más calidad pero que piden más memoria.
+//  - Chrome (web): si el navegador trae su propio traductor, se usa ese (ver chrome.js).
 // Con conexión, la traducción de Google en línea sustituye después a la del dispositivo.
 import { native, onNative } from './native.js';
 import { log } from './log.js';
 import * as mt from './mt.js';
+import * as chrome from './chrome.js';
 import { LANGS } from './langs.js';
 
 // ---------- ML Kit (solo app) ----------
@@ -20,7 +22,7 @@ export function hasMlKit() {
 }
 
 /** ¿Hay algún motor para traducir en el dispositivo? */
-export function hasLocalTr() { return hasMlKit() || mt.mtSupported; }
+export function hasLocalTr() { return hasMlKit() || mt.mtSupported || chrome.supported; }
 
 /** Código del traductor (langs.js → tr) → código de idioma «local» (p. ej. iw → he, zh-TW → zh-Hant). */
 export function mlCode(tr) {
@@ -44,6 +46,7 @@ export function onModels(fn) {
   return () => listeners.delete(fn);
 }
 mt.onMt(() => notify());
+chrome.onChrome(() => notify());
 
 onNative((ev) => {
   if (ev.type === 'trmodels') {
@@ -144,6 +147,7 @@ export function canLocal(sl, tl) {
   const a = mlCode(sl);
   const b = mlCode(tl);
   if (a === b) return true;
+  if (chrome.isReady(a, b)) return true;
   const e = engineFor([a, b]);
   if (e === 'kit' && kitHas(a) && kitHas(b) && kitHas('en')) return true;
   return mt.canMt(toTr(a), toTr(b));
@@ -178,6 +182,12 @@ export function translateLocal(text, sl, tl, timeoutMs = 3000) {
   if (a === b) return Promise.resolve(src);
   const key = `${a}|${b}|${src}`;
   if (cache.has(key)) return Promise.resolve(cache.get(key));
+  if (chrome.isReady(a, b)) {
+    return withTimeout(chrome.translate(src, a, b), Math.max(timeoutMs, 4000)).then((t) => {
+      cache.set(key, t);
+      return t;
+    });
+  }
   const useKit = engineFor([a, b]) === 'kit' && kitHas(a) && kitHas(b) && kitHas('en');
   // El motor de Mozilla tarda un poco más la primera vez (carga los modelos)
   const p = useKit ? kitTranslate(src, a, b, timeoutMs) : withTimeout(mt.translateMt(src, toTr(a), toTr(b)), Math.max(timeoutMs, 8000));
@@ -192,6 +202,7 @@ export function translateLocal(text, sl, tl, timeoutMs = 3000) {
 export async function translateLocalMany(texts, sl, tl) {
   const a = mlCode(sl);
   const b = mlCode(tl);
+  if (chrome.isReady(a, b)) return Promise.all(texts.map((t) => translateLocal(t, sl, tl, 6000).catch(() => null)));
   const useKit = engineFor([a, b]) === 'kit' && kitHas(a) && kitHas(b) && kitHas('en');
   if (!useKit && mt.canMt(toTr(a), toTr(b))) return mt.translateMtMany(texts, toTr(a), toTr(b));
   return Promise.all(texts.map((t) => translateLocal(t, sl, tl, 4000).catch(() => null)));
@@ -202,6 +213,8 @@ export function warmLocal(sl, tl) {
   const a = mlCode(sl);
   const b = mlCode(tl);
   if (!a || !b || a === b) return;
+  if (chrome.supported) chrome.check(a, b);
+  if (chrome.isReady(a, b)) return;
   if (engineFor([a, b]) === 'kit' && kitHas(a) && kitHas(b)) return;
   mt.warmMt(toTr(a), toTr(b));
 }
@@ -248,6 +261,26 @@ export function downloadFor(trs) {
   for (const c of missingFor(trs)) {
     if (e === 'mt') downloadMt(c); else downloadModel(c, false);
   }
+}
+
+// ---------- traductor de Chrome (web) ----------
+/** Idiomas que el traductor de Chrome puede preparar para traducir al mío (hace falta tocar un botón). */
+export function chromeOffer(others, mine) {
+  if (!chrome.supported) return { langs: [], busy: false };
+  const me = mlCode(mine);
+  const pairs = [...new Set(others.map(mlCode))].filter((c) => c && c !== me);
+  pairs.forEach((c) => chrome.check(c, me));
+  const st = pairs.map((c) => ({ c, s: chrome.stateOf(c, me) }));
+  return {
+    langs: st.filter((x) => x.s === 'downloadable').map((x) => x.c),
+    busy: st.some((x) => x.s === 'downloading'),
+  };
+}
+
+/** Prepara el traductor de Chrome en los dos sentidos. Hay que llamarla desde un toque del usuario. */
+export function chromePrepare(langs, mine) {
+  const me = mlCode(mine);
+  for (const c of langs) chrome.prepare(c, me);
 }
 
 /** Megas de lo que falta para estos idiomas. */

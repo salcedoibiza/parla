@@ -12,7 +12,7 @@ def code = parts[0] * 10000 + parts[1] * 100 + parts[2]
 
 android {
     namespace 'app.parla.talk'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'app.parla.talk'
@@ -58,4 +58,7 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     // Traducción en el propio móvil (sin conexión); los idiomas se descargan aparte
     implementation 'com.google.mlkit:translate:17.0.3'
+    // Gemini Nano, en los móviles que lo llevan dentro (el modelo lo gestiona Android)
+    implementation 'com.google.mlkit:genai-prompt:1.0.0'
+    implementation 'com.google.guava:listenablefuture:1.0'
 }

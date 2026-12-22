@@ -16,6 +16,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Vibrator;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -27,6 +29,7 @@ import android.util.Log;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -127,6 +130,82 @@ public class Bridge {
     @JavascriptInterface
     public void localTranslate(final String id, final String text, final String sl, final String tl) {
         main.post(new Runnable() { public void run() { local().translate(id, text, sl, tl); } });
+    }
+
+    // ================= Gemini Nano (móviles compatibles) =================
+
+    Nano nano;
+
+    /** null si el móvil es demasiado antiguo o le falta algo: la app sigue sin él. */
+    Nano nano() {
+        if (Build.VERSION.SDK_INT < 26) return null;
+        try {
+            if (nano == null) nano = new Nano(this);
+            return nano;
+        } catch (Throwable t) {
+            Log.w(TAG, "nano", t);
+            return null;
+        }
+    }
+
+    @JavascriptInterface
+    public void nanoCheck() {
+        main.post(new Runnable() { public void run() { Nano n = nano(); if (n != null) n.check(); } });
+    }
+
+    @JavascriptInterface
+    public void nanoDownload() {
+        main.post(new Runnable() { public void run() { Nano n = nano(); if (n != null) n.download(); } });
+    }
+
+    @JavascriptInterface
+    public void nanoGenerate(final String id, final String prompt) {
+        main.post(new Runnable() { public void run() { Nano n = nano(); if (n != null) n.generate(id, prompt); } });
+    }
+
+    // ================= dictado sin internet =================
+
+    @JavascriptInterface
+    public void speechOfflineCheck(final String bcp) {
+        main.post(new Runnable() { public void run() { OfflineSpeech.check(Bridge.this, bcp); } });
+    }
+
+    @JavascriptInterface
+    public void speechOfflineDownload(final String bcp) {
+        main.post(new Runnable() { public void run() { OfflineSpeech.download(Bridge.this, bcp); } });
+    }
+
+    // ================= imprimir o guardar en PDF =================
+
+    WebView printView;
+
+    @JavascriptInterface
+    public void printHtml(final String html, final String title) {
+        main.post(new Runnable() {
+            public void run() {
+                try {
+                    printView = new WebView(activity);
+                    printView.setWebViewClient(new WebViewClient() {
+                        boolean done = false;
+
+                        @Override
+                        public void onPageFinished(WebView v, String url) {
+                            if (done) return;
+                            done = true;
+                            try {
+                                PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                                pm.print(title, v.createPrintDocumentAdapter(title), new PrintAttributes.Builder().build());
+                            } catch (Throwable t) {
+                                Log.w(TAG, "print", t);
+                            }
+                        }
+                    });
+                    printView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+                } catch (Throwable t) {
+                    Log.w(TAG, "print", t);
+                }
+            }
+        });
     }
 
     // ================= tono de voz (modo escucha) =================
@@ -285,8 +364,15 @@ public class Bridge {
         });
     }
 
+    // El reconocimiento sin internet y el normal son distintos: se recuerda cuál está abierto
+    boolean recognizerLocal = false;
+    // Si el reconocimiento por internet falla por la red, durante un minuto se usa el del móvil
+    long localUntil = 0;
+
     void doStartListening(int sid, String bcp, boolean preferOffline, boolean continuous) {
         speechSession = sid;
+        boolean noNet = preferOffline || System.currentTimeMillis() < localUntil || !OfflineSpeech.online(activity);
+        boolean wantLocal = noNet && OfflineSpeech.available(activity);
         if (!hasMicPermission()) {
             sttEvent(sid, "error", null, "permission", 0);
             sttEvent(sid, "end", null, null, 0);
@@ -298,12 +384,17 @@ public class Bridge {
             return;
         }
         try {
+            if (recognizer != null && recognizerLocal != wantLocal) {
+                recognizer.destroy();
+                recognizer = null;
+            }
             if (recognizer == null) {
-                recognizer = SpeechRecognizer.createSpeechRecognizer(activity);
+                recognizer = wantLocal ? OfflineSpeech.create(activity) : SpeechRecognizer.createSpeechRecognizer(activity);
+                recognizerLocal = wantLocal;
             } else {
                 recognizer.cancel();
             }
-            recognizer.setRecognitionListener(new Listener(sid));
+            recognizer.setRecognitionListener(new Listener(sid, bcp, continuous, wantLocal));
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, bcp);
@@ -312,7 +403,7 @@ public class Bridge {
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.getPackageName());
-            i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline);
+            i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, noNet);
             if (continuous) {
                 i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
                 i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
@@ -351,6 +442,7 @@ public class Bridge {
         main.post(new Runnable() {
             public void run() {
                 try {
+                    speechSession = 0;
                     if (recognizer != null) recognizer.cancel();
                 } catch (Exception e) {
                     Log.w(TAG, "stt cancel", e);
@@ -398,9 +490,18 @@ public class Bridge {
 
     class Listener implements RecognitionListener {
         final int sid;
+        final String bcp;
+        final boolean continuous;
+        final boolean local;
         boolean finished = false;
+        boolean heard = false;
 
-        Listener(int sid) { this.sid = sid; }
+        Listener(int sid, String bcp, boolean continuous, boolean local) {
+            this.sid = sid;
+            this.bcp = bcp;
+            this.continuous = continuous;
+            this.local = local;
+        }
 
         public void onReadyForSpeech(Bundle params) { sttEvent(sid, "ready", null, null, 0); }
 
@@ -421,7 +522,19 @@ public class Bridge {
         public void onError(int error) {
             if (finished) return;
             finished = true;
-            sttEvent(sid, "error", null, errorName(error), 0);
+            boolean net = error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                    || error == SpeechRecognizer.ERROR_SERVER;
+            if (net && !local && OfflineSpeech.available(activity)) {
+                localUntil = System.currentTimeMillis() + 60000;
+                // Si aún no se había reconocido nada, se sigue con el del móvil sin molestar
+                if (!heard && sid == speechSession) {
+                    main.post(new Runnable() { public void run() { if (sid == speechSession) doStartListening(sid, bcp, true, continuous); } });
+                    return;
+                }
+            }
+            String code = errorName(error);
+            if (local && "language".equals(code)) code = "languageoffline";
+            sttEvent(sid, "error", null, code, 0);
             sttEvent(sid, "end", null, null, 0);
         }
 
@@ -434,7 +547,7 @@ public class Bridge {
 
         public void onPartialResults(Bundle partialResults) {
             String t = firstResult(partialResults);
-            if (t.length() > 0) sttEvent(sid, "partial", t, null, 0);
+            if (t.length() > 0) { heard = true; sttEvent(sid, "partial", t, null, 0); }
         }
 
         public void onEvent(int eventType, Bundle params) { }
@@ -813,6 +926,7 @@ public class Bridge {
         if (voice != null) voice.stop();
         if (ocr != null) ocr.close();
         if (local != null) local.close();
+        if (nano != null) nano.close();
         try {
             if (recognizer != null) recognizer.destroy();
         } catch (Exception e) { }

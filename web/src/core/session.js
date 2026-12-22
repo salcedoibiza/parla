@@ -19,6 +19,14 @@ const LIVE_MS = { conv: 220, talk: 350 };
 const LIVE_TR_MS = { conv: 450, talk: 600 };
 // Cuánto se espera a las traducciones antes de enviar el mensaje final (el resto llega después)
 const FINAL_WAIT_MS = 300;
+// Mientras se habla, quien habla traduce como mucho a tantos idiomas; en un discurso con más idiomas,
+// de cada idioma que sobra se encarga el móvil de un oyente ("relevo") y lo reparte a los demás.
+const LIVE_OWN_LANGS = 3;
+const LIVE_BUDGET_MS = 260; // pausa por idioma, para no saturar el traductor gratuito
+const RELAY_TR_MS = 900;
+// Mensajes que se guardan para quien pierde la conexión un momento
+const LOG_MAX = 80;
+const PROTO = 2;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class SessionError extends Error {
@@ -84,6 +92,11 @@ export class Session extends Emitter {
     this.colors = new ColorBook();
     this.localBusy = new Map();
     this.localWant = new Map();
+    // Para recuperar lo perdido en un corte: mensajes tal como llegaron y cuándo entró cada uno
+    this.log = [];
+    this.seenAt = new Map();
+    this.leftTimers = new Map();
+    this.recentSpeakers = new Set();
   }
 
   /** Color propio de cada persona en esta sesión. */
@@ -136,7 +149,7 @@ export class Session extends Emitter {
       lang: this.me.lang,
       role: this.isHost ? 'host' : 'guest',
       joined: this.joinedAt,
-      v: 1,
+      v: PROTO,
     };
     // En el modo guía los oyentes no envían foto para ahorrar datos
     if (this.mode === 'conv' || this.isHost) p.photo = this.me.photo;
@@ -254,9 +267,83 @@ export class Session extends Emitter {
     });
     this.ch.onReconnect = () => {
       if (this.status === 'ended') return;
+      this.status = 'live';
       this.ch.publish(`p/${this.me.uid}`, this.myPresence(), { retain: true });
       if (this.isHost) this.publishState();
+      this.refreshPresence();
+      // Se deja un momento para que lleguen el estado y los presentes
+      clearTimeout(this.syncTimer);
+      this.syncTimer = setTimeout(() => this.askMissing(), 900);
     };
+    // Al volver a la app o recuperar la red, se reconecta sin esperar
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const wake = () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (this.ch && this.status !== 'ended') this.ch.nudge();
+      };
+      window.addEventListener('online', wake);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wake);
+      this.unwake = () => {
+        window.removeEventListener('online', wake);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wake);
+      };
+    }
+  }
+
+  // ---------- recuperar lo perdido en un corte ----------
+
+  /** Tras reconectar, quita a quien se fue mientras no había conexión (los presentes se anuncian solos). */
+  refreshPresence() {
+    this.reseen = new Set();
+    clearTimeout(this.reseenTimer);
+    this.reseenTimer = setTimeout(() => {
+      const seen = this.reseen;
+      this.reseen = null;
+      if (!seen || this.status !== 'live') return;
+      for (const uid of [...this.participants.keys()]) {
+        if (uid !== this.me.uid && !seen.has(uid)) this.removePresence(uid);
+      }
+    }, 6000);
+  }
+
+  /** Pide a otro móvil los mensajes que no me han llegado. */
+  askMissing() {
+    if (!this.ch || this.status === 'ended') return;
+    let targets;
+    if (!this.isHost) targets = [this.hostUid];
+    else if (this.mode === 'conv') targets = [...this.participants.keys()];
+    else targets = [this.floor, ...this.recentSpeakers];
+    targets = [...new Set(targets)].filter((u) => u && u !== this.me.uid).slice(0, 3);
+    const have = this.log.slice(-LOG_MAX).map((e) => e.m.id);
+    for (const uid of targets) this.ch.publish(`d/${uid}`, { t: 'sync-req', uid: this.me.uid, have });
+  }
+
+  onSyncRequest(r) {
+    if (!r.uid || !Array.isArray(r.have)) return;
+    const have = new Set(r.have);
+    // Solo lo dicho desde que esa persona entró
+    const since = this.seenAt.get(r.uid);
+    if (since === undefined) return;
+    const missing = this.log.filter((e) => e.at >= since && e.m.uid !== r.uid && !have.has(e.m.id)).map((e) => e.m);
+    for (let i = 0; i < missing.length; i += 15) {
+      this.ch.publish(`d/${r.uid}`, { t: 'sync', msgs: missing.slice(i, i + 15) });
+    }
+  }
+
+  onSync(d) {
+    if (!Array.isArray(d.msgs)) return;
+    let n = 0;
+    for (const m of d.msgs) {
+      if (!m || !m.id || this.msgIds.has(m.id)) continue;
+      this.onMessage(m, true);
+      n++;
+    }
+    if (n) this.emit('recovered', n);
+  }
+
+  remember(m) {
+    this.log.push({ m, at: Date.now() });
+    if (this.log.length > LOG_MAX) this.log.splice(0, this.log.length - LOG_MAX);
   }
 
   startTimers() {
@@ -296,7 +383,7 @@ export class Session extends Emitter {
     if (this.status === 'ended' && sub !== 's') return;
     if (sub === 's') { if (obj) this.onState(obj); return; }
     if (sub === 'm') { if (obj) this.onMessage(obj); return; }
-    if (sub === 'l') { if (obj) this.onLive(obj); return; }
+    if (sub === 'l') { if (obj) { if (obj.t === 'ltr') this.onLiveTranslation(obj); else this.onLive(obj); } return; }
     if (sub === 'h') { if (obj && this.isHost) this.onHostRequest(obj); return; }
     if (sub.startsWith('p/')) {
       const uid = sub.slice(2);
@@ -349,12 +436,17 @@ export class Session extends Emitter {
   addPresence(p) {
     if (!p || !p.uid) return;
     const isNew = !this.participants.has(p.uid);
+    if (this.reseen) this.reseen.add(p.uid);
+    if (!this.seenAt.has(p.uid)) this.seenAt.set(p.uid, Date.now());
     this.participants.set(p.uid, p);
+    // Un corte breve no se anuncia como «ha salido» y «se ha unido»
+    const back = this.leftTimers.get(p.uid);
+    if (back) { clearTimeout(back); this.leftTimers.delete(p.uid); }
     if (this.record) {
       this.record.participants[p.uid] = { name: p.name, lang: p.lang };
       this.saveRecord();
     }
-    if (isNew && p.uid !== this.me.uid) this.emit('joined', p);
+    if (isNew && !back && p.uid !== this.me.uid) this.emit('joined', p);
     if (this.mode === 'talk' && !this.isHost && this.state && p.uid === this.state.host) this.emit('hostback', true);
     if (this.isHost) {
       this.enforceMax();
@@ -368,7 +460,10 @@ export class Session extends Emitter {
     if (!p) return;
     this.participants.delete(uid);
     this.live.delete(uid);
-    if (uid !== this.me.uid) this.emit('left', p);
+    if (uid !== this.me.uid) {
+      clearTimeout(this.leftTimers.get(uid));
+      this.leftTimers.set(uid, setTimeout(() => { this.leftTimers.delete(uid); this.emit('left', p); }, 3500));
+    }
     if (this.isHost) {
       this.hands = this.hands.filter((h) => h.uid !== uid);
       if (this.state && this.state.floor === uid) this.setFloor(this.mode === 'talk' ? this.me.uid : null);
@@ -405,10 +500,43 @@ export class Session extends Emitter {
     for (const p of this.participants.values()) langs.add(trCode(p.lang));
     const arr = [...langs].sort();
     this.warmFor(arr);
-    if (arr.join(',') !== (this.state.langs || []).slice().sort().join(',')) {
-      this.state = { ...this.state, langs: arr };
+    const relays = this.pickRelays(arr);
+    const same = JSON.stringify(relays) === JSON.stringify(this.state.relays || {});
+    if (!same || arr.join(',') !== (this.state.langs || []).slice().sort().join(',')) {
+      this.state = { ...this.state, langs: arr, relays };
       this.publishState(400); // agrupa cambios si entran muchos oyentes a la vez
     }
+  }
+
+  /** En un discurso con muchos idiomas, elige un oyente por cada idioma que sobra (conserva los que ya había). */
+  pickRelays(langs) {
+    if (this.mode !== 'talk') return {};
+    const extra = langs.filter((l) => l !== this.myTr);
+    if (extra.length <= LIVE_OWN_LANGS) return {};
+    const count = new Map();
+    const byLang = new Map();
+    for (const p of this.participants.values()) {
+      if (p.uid === this.me.uid) continue;
+      const l = trCode(p.lang);
+      count.set(l, (count.get(l) || 0) + 1);
+      if ((p.v || 1) >= PROTO) byLang.set(l, [...(byLang.get(l) || []), p.uid]);
+    }
+    const old = this.state.relays || {};
+    // Quien habla se queda con los idiomas que más gente usa
+    const order = extra.slice().sort((a, b) => (count.get(b) || 0) - (count.get(a) || 0) || (a < b ? -1 : 1));
+    const out = {};
+    for (const l of order.slice(LIVE_OWN_LANGS)) {
+      const c = byLang.get(l);
+      if (!c) continue;
+      out[l] = c.includes(old[l]) ? old[l] : c[0];
+    }
+    return out;
+  }
+
+  /** Idiomas a los que me toca traducir mientras hablo. */
+  liveTargets() {
+    const relays = (this.state && this.state.relays) || {};
+    return ((this.state && this.state.langs) || []).filter((l) => l !== this.myTr && !(relays[l] && relays[l] !== this.me.uid));
   }
 
   maybeElect() {
@@ -475,6 +603,12 @@ export class Session extends Emitter {
       case 'busy':
         this.emit('busy', d.floor);
         break;
+      case 'sync-req':
+        this.onSyncRequest(d);
+        return;
+      case 'sync':
+        this.onSync(d);
+        break;
       case 'full':
         this.finish('full');
         break;
@@ -512,7 +646,47 @@ export class Session extends Emitter {
       e.tr = pickLive(e);
       this.live.set(l.uid, e);
       if (!same && e.text && e.kind === 'speech' && canLocal(trCode(l.lang || ''), this.myTr)) this.localLive(l.uid);
+      if (!same && e.text && e.kind === 'speech') this.relayLive(e);
     }
+    this.changed();
+  }
+
+  /** Si soy el relevo de mi idioma, traduzco lo que se está diciendo y lo reparto a quien habla mi idioma. */
+  relayLive(e) {
+    const relays = (this.state && this.state.relays) || {};
+    if (relays[this.myTr] !== this.me.uid || this.relayBusy || e.text === this.relayText) return;
+    const wait = RELAY_TR_MS - (Date.now() - (this.relayAt || 0));
+    if (wait > 0) {
+      clearTimeout(this.relayTimer);
+      this.relayTimer = setTimeout(() => { const cur = this.live.get(e.uid); if (cur) this.relayLive(cur); }, wait);
+      return;
+    }
+    this.relayBusy = true;
+    this.relayAt = Date.now();
+    this.relayText = e.text;
+    const { uid, text, tseq } = e;
+    translate(text, trCode(e.lang || ''), this.myTr, { live: true })
+      .then((tr) => {
+        if (!this.ch || !this.live.has(uid)) return;
+        const msg = { t: 'ltr', of: uid, tl: this.myTr, tr, tseq };
+        this.onLiveTranslation(msg);
+        this.ch.publish('l', msg, { qos: 0 });
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.relayBusy = false;
+        const cur = this.live.get(uid);
+        if (cur && cur.text !== text) this.relayLive(cur);
+      });
+  }
+
+  onLiveTranslation(l) {
+    if (l.tl !== this.myTr) return;
+    const cur = this.live.get(l.of);
+    if (!cur || (l.tseq || 0) <= cur.gSeq) return;
+    cur.gTr = l.tr || '';
+    cur.gSeq = l.tseq || 0;
+    cur.tr = pickLive(cur);
     this.changed();
   }
 
@@ -544,15 +718,17 @@ export class Session extends Emitter {
       });
   }
 
-  onMessage(m) {
+  onMessage(m, synced = false) {
     if (m.t === 'trfix') { this.onTrFix(m); return; }
     if (!m.id || this.msgIds.has(m.id)) return;
     this.msgIds.add(m.id);
-    const live = this.live.get(m.uid);
+    this.remember(m);
+    if (m.uid !== this.me.uid) this.recentSpeakers.add(m.uid);
+    const live = synced ? null : this.live.get(m.uid);
     if (this.isHost) this.lastActivity.set(m.uid, Date.now());
     if (!this.lastMsgTs) this.lastMsgTs = new Map();
     this.lastMsgTs.set(m.uid, Math.max(this.lastMsgTs.get(m.uid) || 0, m.ts || 0));
-    this.live.delete(m.uid);
+    if (!synced) this.live.delete(m.uid);
     const item = {
       id: m.id,
       uid: m.uid,
@@ -565,8 +741,12 @@ export class Session extends Emitter {
       // Mientras llega la traducción definitiva se muestra la que se vio en directo
       provisional: live && live.tr ? live.tr : null,
       status: 'translating',
+      synced,
     };
-    this.messages.push(item);
+    // Lo recuperado se coloca en su sitio, según la hora en que se dijo
+    let at = this.messages.length;
+    if (synced) while (at > 0 && this.messages[at - 1].ts > item.ts) at--;
+    this.messages.splice(at, 0, item);
     let finished = false;
     const done = (txt, failed = false) => {
       if (finished) return;
@@ -603,6 +783,8 @@ export class Session extends Emitter {
   }
 
   onTrFix(m) {
+    const kept = this.log.find((e) => e.m.id === m.id);
+    if (kept && m.tr) kept.m = { ...kept.m, tr: { ...(kept.m.tr || {}), ...m.tr } };
     const item = this.messages.find((x) => x.id === m.id);
     if (!item || item.status !== 'translating' || !m.tr || !m.tr[this.myTr]) return;
     if (item.done) item.done(m.tr[this.myTr]);
@@ -742,7 +924,9 @@ export class Session extends Emitter {
       this.ch.publish('l', { t: 'live', uid: this.me.uid, kind: 'stop', ts: Date.now(), seq: ++L.seq }, { qos: 0 });
       return;
     }
-    const nt = (text || '').slice(0, 600);
+    // De una frase muy larga se muestra en directo lo último que se ha dicho
+    let nt = text || '';
+    if (nt.length > 500) nt = `…${nt.slice(-460).replace(/^\S*\s/, '')}`;
     if (nt !== L.text) L.textSeq = (L.textSeq || 0) + 1;
     L.text = nt;
     L.kind = kind;
@@ -770,9 +954,9 @@ export class Session extends Emitter {
   pumpLiveTranslation() {
     const L = this.liveState;
     if (this.liveTrBusy || !L.text || L.text === L.trText) return;
-    const targets = ((this.state && this.state.langs) || []).filter((l) => l !== this.myTr);
+    const targets = this.liveTargets();
     if (!targets.length) return;
-    const every = LIVE_TR_MS[this.mode] || 500;
+    const every = Math.max(LIVE_TR_MS[this.mode] || 500, targets.length * LIVE_BUDGET_MS);
     const wait = every - (Date.now() - (this.lastLiveTr || 0));
     if (wait > 0) {
       clearTimeout(this.liveTrTimer);
@@ -785,7 +969,7 @@ export class Session extends Emitter {
     this.liveTrBusy = true;
     this.lastLiveTr = Date.now();
     const tr = {};
-    Promise.all(targets.map((tl) => translate(text, this.myTr, tl).then((x) => { tr[tl] = x; }).catch(() => {})))
+    Promise.all(targets.map((tl) => translate(text, this.myTr, tl, { live: true }).then((x) => { tr[tl] = x; }).catch(() => {})))
       .then(() => {
         this.liveTrBusy = false;
         if (gen !== L.gen || !this.ch) return;
@@ -827,23 +1011,29 @@ export class Session extends Emitter {
     }
     const sentTr = { ...tr };
     const pending = missing.filter((tl) => !sentTr[tl]);
-    const ok = await this.ch.publish('m', {
-      t: 'msg', id, uid: this.me.uid, name: this.me.name, lang: this.me.lang, text: clean, tr: sentTr, pending, ts,
+    const msg = { t: 'msg', id, uid: this.me.uid, name: this.me.name, lang: this.me.lang, text: clean, tr: sentTr, pending, ts };
+    this.remember(msg);
+    const ok = await this.ch.publish('m', msg, {
+      // Sin conexión: se envía solo al volver, y entonces se marca como enviado
+      onLate: (done) => { local.status = done ? 'sent' : 'failed'; this.changed(); },
     });
     if (pending.length && rest) {
       // Las traducciones que faltaban se envían en cuanto estén
       rest.then(() => {
         const fix = {};
         for (const tl of pending) if (tr[tl]) fix[tl] = tr[tl];
-        if (Object.keys(fix).length && this.ch) this.ch.publish('m', { t: 'trfix', id, tr: fix });
+        if (Object.keys(fix).length && this.ch) {
+          this.onTrFix({ id, tr: fix });
+          this.ch.publish('m', { t: 'trfix', id, tr: fix });
+        }
       });
     }
-    local.status = ok ? 'sent' : 'failed';
+    if (local.status === 'sending') local.status = ok === 'slow' ? 'waiting' : ok ? 'sent' : 'failed';
     local.trCount = Object.keys(sentTr).length;
     this.saveRecord();
     if (this.mode === 'conv') this.releaseFloor();
     this.changed();
-    return ok;
+    return !!ok;
   }
 
   // ---------- historial ----------
@@ -920,6 +1110,12 @@ export class Session extends Emitter {
     clearTimeout(this.liveTimer);
     clearTimeout(this.stateTimer);
     clearTimeout(this.liveTrTimer);
+    clearTimeout(this.syncTimer);
+    clearTimeout(this.reseenTimer);
+    clearTimeout(this.relayTimer);
+    for (const x of this.leftTimers.values()) clearTimeout(x);
+    this.leftTimers.clear();
+    if (this.unwake) { this.unwake(); this.unwake = null; }
     if (this.record) {
       this.record.endedAt = Date.now();
       this.saveRecord();

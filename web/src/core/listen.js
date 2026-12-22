@@ -233,7 +233,7 @@ export class ListenEngine {
       this.lastTrText = text;
       this.lastTrAt = Date.now();
       try {
-        const tr = await translateFast(text, this.sl, this.tl);
+        const tr = await translateFast(text, this.sl, this.tl, { live: true });
         if (this.partial.text.trim().startsWith(text.slice(0, Math.min(12, text.length)))) {
           this.partial = { ...this.partial, tr };
           this.onChange();

@@ -68,6 +68,8 @@ export class Channel {
         connectTimeout: timeoutMs,
         protocolVersion: 4,
         resubscribe: true,
+        // El texto en directo (qos 0) no se guarda si no hay conexión: al volver ya no serviría
+        queueQoSZero: false,
       };
       if (this.auth) Object.assign(opts, this.auth);
       if (this.willSub) {
@@ -147,19 +149,30 @@ export class Channel {
     this.client.unsubscribe(subs.map((s) => `${this.base}/${s}`));
   }
 
-  async publish(sub, obj, { retain = false, qos = 1 } = {}) {
-    if (!this.client) return;
+  /**
+   * Envía un mensaje. Devuelve true si el servidor lo confirma, false si falla y 'slow' si tarda
+   * (sin conexión): en ese caso se envía solo al reconectar y entonces se llama a onLate(ok).
+   */
+  async publish(sub, obj, { retain = false, qos = 1, onLate = null } = {}) {
+    if (!this.client) return false;
     const payload = await encryptJson(this.key, obj);
     return new Promise((resolve) => {
       if (!this.client) { resolve(false); return; }
-      // Si el servidor tarda en confirmar, seguimos: el mensaje se reenvía solo al reconectar
-      const timer = setTimeout(() => { log('publish slow', sub); resolve(true); }, 6000);
+      let late = false;
+      const timer = setTimeout(() => { late = true; log('publish slow', sub); resolve('slow'); }, onLate ? 3000 : 6000);
       this.client.publish(`${this.base}/${sub}`, payload, { retain, qos }, (err) => {
         clearTimeout(timer);
-        if (err) log('publish error', sub, err.message);
-        resolve(!err);
+        if (err && qos) log('publish error', sub, err.message);
+        if (late) { if (onLate) onLate(!err); } else resolve(!err);
       });
     });
+  }
+
+  /** Reconecta ya, sin esperar al siguiente intento (al volver a la app o recuperar la red). */
+  nudge() {
+    const c = this.client;
+    if (!c || c.connected || this.status === 'closed') return;
+    try { c.reconnect(); } catch (e) { log('nudge', e && e.message); }
   }
 
   clear(sub) {
