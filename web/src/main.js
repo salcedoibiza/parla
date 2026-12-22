@@ -9,6 +9,7 @@ import { log } from './core/log.js';
 import { APP_VERSION } from './core/config.js';
 import { hasLocalTr, ensureOwnModels, refreshModels } from './core/localtr.js';
 import { trCode } from './core/langs.js';
+import { refreshNano } from './core/nano.js';
 
 log('start', APP_VERSION, isApp ? 'app' : 'web', isApp ? JSON.stringify(nativeInfo()) : navigator.userAgent);
 
@@ -59,6 +60,9 @@ render(html`<${App} />`, document.getElementById('app'));
 // Quitar la pantalla de carga
 const splash = document.getElementById('splash');
 if (splash) splash.remove();
+
+// Gemini Nano, si el móvil lo lleva (se mira con calma, después de arrancar)
+if (isApp) setTimeout(refreshNano, 3000);
 
 // Traducción en el móvil: tu idioma y el inglés se descargan solos (solo con wifi)
 if (hasLocalTr()) {

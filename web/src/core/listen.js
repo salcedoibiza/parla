@@ -9,7 +9,7 @@ import { randomId } from './store.js';
 import { log } from './log.js';
 import { createVoiceTracker, VoiceClusterer, onAppResume } from './voices.js';
 
-const FATAL = new Set(['permission', 'unavailable', 'language']);
+const FATAL = new Set(['permission', 'unavailable', 'language', 'languageoffline']);
 
 export class ListenEngine {
   constructor({ from, to, onChange, onError, onSegment, voices = false, onVoicesBlocked }) {

@@ -7,7 +7,7 @@ import { Avatar, Topbar, Sheet, useEmitter, useBackGuard, langLabel, LocalTrBann
 import { formatCode } from '../core/crypto.js';
 import {
   initialOutput, useSpeakIncoming, useKeepAwake, StatusBanner, MessageItem, LiveBubbles, Composer,
-  confirmLeave, EndedView, openInvite, useAutoScroll, OutputSeg, groupMessages,
+  confirmLeave, EndedView, openInvite, useAutoScroll, OutputSeg, groupMessages, onRecovered,
 } from './session-ui.js';
 import { vibrate } from '../core/native.js';
 import { lang as langInfo, trCode, isRtl } from '../core/langs.js';
@@ -40,8 +40,8 @@ function HostView({ session }) {
   const ended = session.status === 'ended';
 
   useEffect(() => {
-    const off = session.on('hand', () => vibrate(40));
-    return off;
+    const offs = [session.on('hand', () => vibrate(40)), onRecovered(session)];
+    return () => offs.forEach((f) => f());
   }, [session]);
 
   return html`<div class="screen">
@@ -75,7 +75,7 @@ function HostView({ session }) {
     </div>` : null}
     <div class="body" ref=${scrollRef}>
       ${!session.messages.length && listeners === 0 && !ended ? html`<div class="empty-invite">
-        <span class="ic-big" style="background:linear-gradient(140deg,#ffa24d,#f5572d);box-shadow:0 12px 24px -10px rgba(245,87,45,.5)"><${Icon} name="megaphone" size=${30} /></span>
+        <span class="ic-big m-talk"><${Icon} name="megaphone" size=${34} /></span>
         <h3>${t('Invita a tus oyentes')}</h3>
         <p>${t('Que escaneen el código con Parla. Cuando empieces a hablar, cada uno verá y oirá lo que dices en su idioma, frase a frase.')}</p>
         <button class="btn" onClick=${() => openInvite(session)}><${Icon} name="qr" size=${20} />${t('Mostrar código QR')}</button>
@@ -114,6 +114,7 @@ function ListenerView({ session }) {
       session.on('revoked', () => toast(t('El anfitrión ha recuperado la palabra.'))),
       session.on('hostgone', () => setHostGone(true)),
       session.on('hostback', () => setHostGone(false)),
+      onRecovered(session),
     ];
     return () => offs.forEach((f) => f());
   }, [session]);
@@ -159,7 +160,7 @@ function ListenerView({ session }) {
           ${last.own ? html`<span dir="auto">${last.text}</span>` : (output === 'voice' ? html`<span style="color:var(--text-2);display:flex;align-items:center;gap:10px"><${Icon} name="volume" size=${26} />${t('Escuchando…')}</span>` : renderText(last))}
           ${!last.own && output !== 'voice' && trCode(last.lang) !== trCode(myLang) ? html`<div class="orig" dir="auto">${last.text}</div>` : null}
         </div>` : html`<div class="subtitle-card muted">
-          <span class="ic-big" style="background:linear-gradient(140deg,#ffa24d,#f5572d);box-shadow:0 12px 24px -10px rgba(245,87,45,.5)"><${Icon} name="megaphone" size=${28} /></span>
+          <span class="ic-big m-talk"><${Icon} name="megaphone" size=${34} /></span>
           <div>${t('Aquí verás lo que dice {name}, en tu idioma, mientras habla.', { name: st.hostName || t('el anfitrión') })}</div>
           <div style="font-size:14.5px;color:var(--text-3)">${t('Si quieres intervenir, pulsa «Pedir la palabra».')}</div>
         </div>`}

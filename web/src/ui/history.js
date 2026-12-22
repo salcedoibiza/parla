@@ -7,6 +7,7 @@ import { Topbar, langLabel } from './common.js';
 import { listHistory, getHistory, deleteHistory, onHistory, clearHistory } from '../core/history.js';
 import { lang as langInfo, trCode } from '../core/langs.js';
 import { share, copy } from '../core/native.js';
+import { savePdf } from './pdf.js';
 
 function useHistoryTick() {
   const [, force] = useReducer((x) => x + 1, 0);
@@ -112,7 +113,7 @@ export function HistoryDetailScreen({ params }) {
     <div class="footer">
       <div class="btn-row">
         <button class="btn ghost" onClick=${async () => { if (await copy(historyToText(h))) toast(t('Conversación copiada')); }}><${Icon} name="copy" size=${20} />${t('Copiar')}</button>
-        <button class="btn" onClick=${() => share(historyToText(h), titleOf(h))}><${Icon} name="share" size=${20} />${t('Compartir')}</button>
+        <button class="btn" onClick=${() => savePdf(h, titleOf(h))}><${Icon} name="download" size=${20} />${t('Guardar en PDF')}</button>
       </div>
     </div>
   </div>`;

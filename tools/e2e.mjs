@@ -257,7 +257,7 @@ try {
   await ana.click('.hist-item');
   await ana.waitForSelector('.msgs .bubble');
   await shot(ana, '18-history-detail');
-  await ana.click('.footer .btn:not(.ghost)');
+  await ana.click('.topbar .icon-btn >> nth=1');
   const shared = await ana.evaluate(() => window.__shared[window.__shared.length - 1] || '');
   ok(shared.includes('Mario Rossi') && shared.includes('hola a todos'), 'Compartir historial genera el texto');
   await ana.click('.topbar .icon-btn >> nth=0');

@@ -24,6 +24,7 @@ const P = {
   volumeOff: '<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="m21.5 9.5-5 5M16.5 9.5l5 5"/>',
   text: '<path d="M4.5 7V4.5h15V7M9 19.5h6M12 4.5v15"/>',
   msgText: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+  phrases: '<path d="M20 11.5V6a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 6v13.5L8 16.5h3"/><path d="M8.5 8.5h7M8.5 12h3.5"/><path d="m17.5 13-3 4.2h4l-2.5 4"/>',
   both: '<path d="M2.5 9.5v5h3l4.5 4v-13l-4.5 4z"/><path d="M14 8.5h7.5M14 12h7.5M14 15.5h5"/>',
   wave: '<path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 6v12M23 11v2"/>',
   pause: '<rect x="6.5" y="5" width="3.5" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="3.5" height="14" rx="1.2" fill="currentColor"/>',
@@ -66,11 +67,11 @@ export function Icon({ name, size = 24, stroke = 1.9, style = '' }) {
     dangerouslySetInnerHTML=${{ __html: P[name] || '' }}></svg>`;
 }
 
-/** Logotipo: dos bocadillos superpuestos. */
+/** Logotipo: dos bocadillos, dos personas (los mismos colores que el icono de la app). */
 export function Logo({ size = 36 }) {
   return html`<svg width=${size} height=${size} viewBox="0 0 108 108" aria-label="Parla">
-    <rect width="108" height="108" rx="30" fill="var(--accent)" />
-    <path fill="var(--accent-ink)" fill-opacity="0.5" d="M57,30 H67 A13,13 0 0 1 80,43 V68 L69,60 H57 A13,13 0 0 1 44,47 V43 A13,13 0 0 1 57,30 Z" />
-    <path fill="var(--accent-ink)" stroke="var(--accent)" stroke-width="4" d="M41,44 H51 A13,13 0 0 1 64,57 V61 A13,13 0 0 1 51,74 H39 L28,82 V57 A13,13 0 0 1 41,44 Z" />
+    <rect width="108" height="108" rx="30" fill="#1D4FD7" />
+    <path fill="#FF9A5C" d="M57,30 H67 A13,13 0 0 1 80,43 V68 L69,60 H57 A13,13 0 0 1 44,47 V43 A13,13 0 0 1 57,30 Z" />
+    <path fill="#fff" stroke="#1D4FD7" stroke-width="4" d="M41,44 H51 A13,13 0 0 1 64,57 V61 A13,13 0 0 1 51,74 H39 L28,82 V57 A13,13 0 0 1 41,44 Z" />
   </svg>`;
 }

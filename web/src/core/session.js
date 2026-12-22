@@ -836,14 +836,19 @@ export class Session extends Emitter {
       this.setFloor(this.me.uid);
       return true;
     }
-    this.ch.publish('h', { t: 'floor-req', uid: this.me.uid });
+    const ask = () => { if (this.ch) this.ch.publish('h', { t: 'floor-req', uid: this.me.uid }); };
+    ask();
     return new Promise((resolve) => {
+      // Si el anfitrión está un momento sin conexión, la petición se pierde: se repite hasta que conteste
+      const again = setInterval(ask, 1300);
       let off1 = null;
       let off2 = null;
-      const timer = setTimeout(() => { cleanup(); resolve(this.state && this.state.floor === this.me.uid); }, 3500);
-      const cleanup = () => { clearTimeout(timer); if (off1) off1(); if (off2) off2(); };
+      const timer = setTimeout(() => { cleanup(); resolve(!!this.state && this.state.floor === this.me.uid); }, 7500);
+      const cleanup = () => { clearTimeout(timer); clearInterval(again); if (off1) off1(); if (off2) off2(); };
       off1 = this.on('change', () => {
-        if (this.state && this.state.floor === this.me.uid) { cleanup(); resolve(true); } else if (this.floorTakenByOther()) { cleanup(); resolve(false); }
+        // El anfitrión se ha ido y me ha tocado a mí
+        if (this.isHost && this.state && !this.state.floor) this.setFloor(this.me.uid);
+        if (this.status === 'ended') { cleanup(); resolve(false); } else if (this.state && this.state.floor === this.me.uid) { cleanup(); resolve(true); } else if (this.floorTakenByOther()) { cleanup(); resolve(false); }
       });
       off2 = this.on('busy', () => { cleanup(); resolve(false); });
     });

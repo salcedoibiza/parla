@@ -62,7 +62,7 @@ export function useSpeakIncoming(session, output) {
   useEffect(() => {
     if (!session) return undefined;
     const off = session.on('message', (m) => {
-      if (m.own || !m.mine) return;
+      if (m.own || !m.mine || m.synced) return; // lo recuperado tras un corte no se lee en voz alta
       if (outRef.current === 'voice' || outRef.current === 'both') {
         speak(m.mine, langInfo(store.profile.lang).bcp, { rate: store.settings.rate || 1, tag: m.id });
       } else {
@@ -90,6 +90,10 @@ export function useKeepAwake() {
     keepAwake(true);
     return () => keepAwake(false);
   }, []);
+}
+
+export function onRecovered(session) {
+  return session.on('recovered', (n) => toast(n === 1 ? t('Has recuperado 1 mensaje de cuando no tenías conexión') : t('Has recuperado {n} mensajes de cuando no tenías conexión', { n }), 'info', 3500));
 }
 
 // ---------- estado de conexión ----------
@@ -178,7 +182,7 @@ export function MessageItem({ m, session, output, first = true }) {
       <div class="mcol" style="align-items:flex-end">
         <div class="bubble" dir="auto">${m.text}</div>
         <div class="msg-status">
-          ${m.status === 'sending' ? t('Enviando…') : m.status === 'failed' ? html`<span style="color:var(--danger)">${t('No enviado')}</span>` : html`<${Icon} name="check" size=${14} stroke=${2.4} />${formatTime(m.ts)}`}
+          ${m.status === 'sending' ? t('Enviando…') : m.status === 'waiting' ? t('Se enviará al recuperar la conexión') : m.status === 'failed' ? html`<span style="color:var(--danger)">${t('No enviado')}</span>` : html`<${Icon} name="check" size=${14} stroke=${2.4} />${formatTime(m.ts)}`}
         </div>
       </div>
     </div>`;
@@ -263,10 +267,11 @@ export function useAutoScroll(dep) {
 export function LiveRow() { return null; }
 
 // ---------- compositor: voz y texto ----------
-function micErrorText(code) {
+export function micErrorText(code) {
   switch (code) {
     case 'permission': return t('Permite el uso del micrófono para poder dictar.');
     case 'unavailable': return t('Este móvil no tiene reconocimiento de voz. Puedes escribir.');
+    case 'languageoffline': return t('Sin internet hace falta descargar ese idioma para dictar: Menú → Idiomas sin conexión.');
     case 'language': return t('El dictado no está disponible en tu idioma en este móvil. Puedes escribir.');
     case 'network': return t('Sin conexión para dictar. Revisa internet.');
     case 'busy': return t('El micrófono está ocupado. Inténtalo de nuevo.');
@@ -494,10 +499,11 @@ export function Composer({ session, variant = 'conv', onFinishTurn }) {
         ${holder ? html`<${Avatar} name=${holder.name} photo=${holder.photo} size=${28} seed=${holder.uid} color=${session.colorOf(holder.uid)} speaking />` : html`<${Icon} name="mic" size=${20} />`}
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t('{name} tiene la palabra', { name: holderName || '…' })}</span>
       </div>` : html`<div class=${`field-wrap ${focus ? 'focus' : ''}`}>
+        ${text.trim() ? html`<span style="width:10px"></span>` : html`<button class="quick" onClick=${() => { if (!session.floorTakenByOther()) openSheet('phrases', { onPick: (p) => doSend(p) }); }} aria-label=${t('Frases rápidas')}><${Icon} name="phrases" size=${23} /></button>`}
         <textarea ref=${taRef} rows="1" value=${text} placeholder=${t('Escribe o pulsa el micro')}
           onInput=${onType} onFocus=${() => { setFocus(true); cancelCountdown(); }} onBlur=${onBlur}
           onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } }}></textarea>
-        ${text.trim() ? html`<button class="send" onClick=${() => doSend()} aria-label=${t('Enviar')}>${ring}<${Icon} name="send" size=${22} stroke=${2.4} /></button>` : null}
+        ${text.trim() ? html`<button class=${`send ${countdown > 0 ? 'counting' : ''}`} onClick=${() => doSend()} aria-label=${t('Enviar')}>${ring}<${Icon} name="send" size=${22} stroke=${2.4} /></button>` : null}
       </div>`}
       ${variant === 'host' ? html`<button class="icon-btn soft" style="width:56px;height:56px" onClick=${() => setKeyboard(false)} aria-label=${t('Micrófono')}><${Icon} name="mic" /></button>` : micBtn(false)}
     </div>

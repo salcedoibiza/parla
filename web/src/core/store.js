@@ -5,12 +5,13 @@ const KEY_PROFILE = 'parla.profile';
 const KEY_SETTINGS = 'parla.settings';
 
 export const ACCENTS = {
-  indigo: { name: 'Índigo', light: '#4F46E5', dark: '#8B85FF' },
-  blue: { name: 'Azul', light: '#1F6FEB', dark: '#5EA1FF' },
-  teal: { name: 'Verde azulado', light: '#0E8A7E', dark: '#3CCFBE' },
-  coral: { name: 'Coral', light: '#E5482E', dark: '#FF7A62' },
-  pink: { name: 'Rosa', light: '#D12D78', dark: '#FF6FAE' },
-  graphite: { name: 'Grafito', light: '#18181B', dark: '#F4F4F5' },
+  indigo: { name: 'Cobalto', light: '#1D4FD7', dark: '#86ABFF' },
+  blue: { name: 'Mar', light: '#0A74A8', dark: '#5CC0EE' },
+  teal: { name: 'Pino', light: '#17795A', dark: '#5BCBA2' },
+  coral: { name: 'Atardecer', light: '#C9450F', dark: '#FF9A70' },
+  pink: { name: 'Buganvilla', light: '#B0277A', dark: '#F58AC6' },
+  violet: { name: 'Violeta', light: '#6B3FCB', dark: '#B79BFF' },
+  graphite: { name: 'Tinta', light: '#1B2740', dark: '#E6ECF8' },
 };
 
 export const DEFAULT_SETTINGS = {

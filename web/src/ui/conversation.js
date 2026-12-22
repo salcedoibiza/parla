@@ -7,7 +7,7 @@ import { Avatar, Topbar, useEmitter, useBackGuard, LocalTrBanner } from './commo
 import { formatCode } from '../core/crypto.js';
 import {
   initialOutput, useSpeakIncoming, useKeepAwake, StatusBanner, MessageItem, LiveBubbles, Composer,
-  confirmLeave, EndedView, openInvite, useAutoScroll, OutputSeg, groupMessages, SpeakerStrip,
+  confirmLeave, EndedView, openInvite, useAutoScroll, OutputSeg, groupMessages, SpeakerStrip, onRecovered,
 } from './session-ui.js';
 import { vibrate } from '../core/native.js';
 
@@ -16,6 +16,7 @@ function useSessionToasts(session) {
     const offs = [
       session.on('joined', (p) => { toast(t('{name} se ha unido', { name: p.name })); vibrate(15); }),
       session.on('left', (p) => toast(t('{name} ha salido', { name: p.name }))),
+      onRecovered(session),
       session.on('host', () => toast(t('Ahora eres el anfitrión de la conversación'))),
     ];
     return () => offs.forEach((f) => f());
@@ -65,7 +66,7 @@ export function ConversationScreen({ params }) {
     ${ended || !others.length ? null : html`<${LocalTrBanner} langs=${people.map((p) => p.lang)} />`}
     <div class="body" ref=${scrollRef}>
       ${!session.messages.length && others.length === 0 && !ended ? html`<div class="empty-invite">
-        <span class="ic-big"><${Icon} name="chat" size=${30} /></span>
+        <span class="ic-big m-conv"><${Icon} name="chat" size=${34} /></span>
         <h3>${t('Modo conversación')}</h3>
         <p>${t('Hasta 6 personas, cada una con su móvil. Habla o escribe en tu idioma y a cada uno le llega en el suyo, por texto, por voz o de las dos formas. Mientras uno habla, los demás esperan su turno.')}</p>
         <button class="btn" onClick=${() => openInvite(session)}><${Icon} name="qr" size=${20} />${t('Invitar con código QR')}</button>

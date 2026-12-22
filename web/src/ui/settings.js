@@ -8,7 +8,9 @@ import { t } from '../core/i18n.js';
 import { Avatar, Topbar, Seg, Sheet, useStore, langLabel, QrCode, CameraView, Spinner, trLangName } from './common.js';
 import { isApp, openHotspotSettings, openVoiceSettings, share, copy, nativeInfo, openUrl } from '../core/native.js';
 import { hasLocalTr, hasMlKit, onModels, refreshModels, modelsState, mlCode, downloadModel, deleteModel, modelMB, modelProgress } from '../core/localtr.js';
-import { LANGS, trCode } from '../core/langs.js';
+import { LANGS, trCode, bcp as bcpOf } from '../core/langs.js';
+import { nanoState, onNano, refreshNano, downloadNano } from '../core/nano.js';
+import { onSttOffline, sttOfflineState, checkSttOffline, downloadSttOffline } from '../core/sttoffline.js';
 import { APP_VERSION, APK_URL, inviteLink } from '../core/config.js';
 import { clearLogs } from '../core/log.js';
 import { diagText } from '../core/diag.js';
@@ -127,6 +129,15 @@ export function OfflineScreen() {
     refreshModels();
     return off;
   }, []);
+  const myBcp = bcpOf(s.profile.lang);
+  useEffect(() => {
+    const offs = [onNano(() => force((x) => x + 1)), onSttOffline(() => force((x) => x + 1))];
+    refreshNano();
+    checkSttOffline(myBcp);
+    return () => offs.forEach((f) => f());
+  }, [myBcp]);
+  const nano = nanoState();
+  const stt = sttOfflineState(myBcp);
   const st = modelsState();
   const myCode = mlCode(trCode(s.profile.lang));
   // En la web no hace falta descargar el inglés
@@ -192,7 +203,19 @@ export function OfflineScreen() {
       <div class="section-title">${t('También funciona sin internet')}</div>
       <div class="group">
         <div class="row"><span class="ic"><${Icon} name="volume" /></span><span class="txt"><div class="t1">${t('Lectura en voz alta')}</div><div class="t2">${t('Usa las voces instaladas en tu móvil.')}</div></span></div>
-        <div class="row"><span class="ic"><${Icon} name="mic" /></span><span class="txt"><div class="t1">${t('Dictado por voz')}</div><div class="t2">${t('Si tu móvil tiene descargado el idioma para dictar.')}</div></span></div>
+        <div class="row"><span class="ic" style=${stt === 'installed' ? 'color:var(--accent)' : ''}><${Icon} name=${stt === 'installed' ? 'check' : 'mic'} /></span><span class="txt"><div class="t1">${t('Dictado por voz')}</div><div class="t2">${
+    stt === 'installed' ? t('Listo en tu idioma, funciona sin internet')
+      : stt === 'pending' ? t('Descargando…')
+        : stt === 'downloadable' ? t('Descarga tu idioma para dictar sin internet')
+          : stt === 'unsupported' ? t('Tu móvil no puede dictar en tu idioma sin internet')
+            : t('Si tu móvil tiene descargado el idioma para dictar.')}</div></span>
+          ${stt === 'downloadable' ? html`<span class="end"><button class="icon-btn" aria-label=${t('Descargar')} onClick=${() => downloadSttOffline(myBcp)}><${Icon} name="download" size=${20} /></button></span>` : stt === 'pending' ? html`<span class="end"><${Spinner} size=${20} /></span>` : null}
+        </div>
+        ${nano.status !== 'unavailable' ? html`<div class="row"><span class="ic" style=${nano.status === 'available' ? 'color:var(--accent)' : ''}><${Icon} name=${nano.status === 'available' ? 'check' : 'sparkles'} /></span><span class="txt"><div class="t1">${t('Traducción con Gemini Nano')}</div><div class="t2">${
+    nano.status === 'available' ? t('Lista: traduce con más naturalidad cuando no hay internet')
+      : nano.status === 'downloading' ? t('Descargando…') : t('Tu móvil es compatible. Ocupa bastante: descárgala con wifi.')}</div></span>
+          ${nano.status === 'downloadable' ? html`<span class="end"><button class="icon-btn" aria-label=${t('Descargar')} onClick=${downloadNano}><${Icon} name="download" size=${20} /></button></span>` : nano.status === 'downloading' ? html`<span class="end"><${Spinner} size=${20} /></span>` : null}
+        </div>` : null}
         ${local ? html`<div class="row"><span class="ic"><${Icon} name="read" /></span><span class="txt"><div class="t1">${t('Modo lectura')}</div><div class="t2">${t('El lector de textos está dentro de la app.')}</div></span></div>` : null}
       </div>
       ${isApp ? html`<button class="btn block ghost" style="margin-top:18px" onClick=${openVoiceSettings}><${Icon} name="download" size=${20} />${t('Descargar voces en el móvil')}</button>` : null}
@@ -380,7 +403,7 @@ export function AboutScreen() {
         <div style="color:var(--text-2)">${t('Versión de prueba')} ${APP_VERSION}</div>
       </div>
       <div class="info-card">
-        ${t('Parla es gratuita. Usa servicios gratuitos: el traductor web de Google, la traducción sin conexión de Google (ML Kit) y de Mozilla (modelos de Firefox Translations, licencia MPL-2.0), servidores públicos de mensajería (todo va cifrado de extremo a extremo) y el lector de texto Tesseract.')}
+        ${t('Parla es gratuita. Usa servicios gratuitos: el traductor web de Google, la traducción sin conexión de Google (ML Kit, Gemini Nano y el traductor de Chrome) y de Mozilla (modelos de Firefox Translations, licencia MPL-2.0), servidores públicos de mensajería (todo va cifrado de extremo a extremo) y el lector de texto Tesseract.')}
       </div>
       <div class="group">
         <button class="row" onClick=${() => setShowLogs(!showLogs)}><span class="ic"><${Icon} name="activity" /></span><span class="txt"><div class="t1">${t('Diagnóstico')}</div><div class="t2">${t('Registro técnico por si algo falla')}</div></span><span class="end"><${Icon} name=${showLogs ? 'down' : 'chevron'} size=${18} /></span></button>

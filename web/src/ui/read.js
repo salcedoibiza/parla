@@ -399,7 +399,7 @@ export function ReadScreen() {
 
     ${showIntro && phase === 'live' ? html`<div class="read-intro">
       <div class="card">
-        <span class="ic-big" style="background:linear-gradient(140deg,#38bdf8,#0b82d8);box-shadow:0 12px 24px -10px rgba(11,130,216,.55)"><${Icon} name="read" size=${30} /></span>
+        <span class="ic-big m-read"><${Icon} name="read" size=${34} /></span>
         <h3>${t('Modo lectura')}</h3>
         <p>${nativeOk
           ? t('Apunta la cámara a cualquier texto (un cartel, un menú, una carta…) y verás la traducción encima, en tu idioma, sin hacer foto. El idioma del texto se detecta solo.')

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { html } from './h.js';
 import { Icon } from './icons.js';
+import { ModeArt } from './art.js';
 import { store, navigate, openSheet, closeSheet, setSettings, toast, choiceDialog } from '../core/store.js';
 import { diagText } from '../core/diag.js';
 import { share } from '../core/native.js';
@@ -10,17 +11,17 @@ import { isApp, openUrl } from '../core/native.js';
 import { APK_URL, APP_VERSION } from '../core/config.js';
 import { Session } from '../core/session.js';
 import { log } from '../core/log.js';
+import { trCode } from '../core/langs.js';
 
 export function Home() {
   const s = useStore();
   const p = s.profile;
   const first = (p.name || '').split(/\s+/)[0];
-  const mode = (cls, icon, title, onClick) => html`<button class=${`mode ${cls}`} onClick=${onClick}>
-    <span class="mi"><${Icon} name=${icon} size=${26} stroke=${2} /></span>
-    <span class="mt"><h3>${title}</h3></span>
-    <span class="go"><${Icon} name="chevron" size=${18} stroke=${2.2} /></span>
+  const mode = (id, title, onClick) => html`<button class=${`mode m-${id}`} onClick=${onClick}>
+    <h3>${title}</h3>
+    <${ModeArt} mode=${id} />
   </button>`;
-  return html`<div class="screen root tinted">
+  return html`<div class="screen root">
     <div class="home-head">
       <button class="me" onClick=${() => navigate('settings')} aria-label=${t('Ajustes de perfil')}>
         <${Avatar} name=${p.name} photo=${p.photo} size=${46} seed=${p.uid} />
@@ -37,18 +38,17 @@ export function Home() {
         <p>${t('¿Qué quieres hacer?')}</p>
       </div>
       <div class="modes">
-        ${mode('m-conv', 'chat', t('Modo conversación'), () => openSheet('new-conv'))}
-        ${mode('m-talk', 'megaphone', t('Modo discurso'), () => openSheet('new-talk'))}
-        ${mode('m-listen', 'wave', t('Modo escucha'), () => navigate('listen'))}
-        ${mode('m-read', 'read', t('Modo lectura'), () => navigate('read'))}
-        ${mode('m-join', 'qr', t('Unirse'), () => navigate('join'))}
+        ${mode('conv', t('Modo conversación'), () => openSheet('new-conv'))}
+        ${mode('talk', t('Modo discurso'), () => openSheet('new-talk'))}
+        ${mode('listen', t('Modo escucha'), () => navigate('listen'))}
+        ${mode('read', t('Modo lectura'), () => navigate('read'))}
+        ${mode('join', t('Unirse'), () => navigate('join'))}
       </div>
       ${!isApp && APK_URL ? html`<div class="web-banner">
         <${Icon} name="phone" size=${26} />
         <div class="grow"><b>${t('Descarga la app')}</b>${t('Funciona mejor y sin conexión.')}</div>
         <button class="btn small" onClick=${() => openUrl(APK_URL)}>${t('Descargar')}</button>
       </div>` : null}
-      <div class="home-foot">${t('Versión de prueba')} ${APP_VERSION}</div>
     </div>
   </div>`;
 }
@@ -81,7 +81,8 @@ export function MenuDrawer() {
         ${item('phone', t('Cuenta y dispositivos'), 'account')}
         ${item('info', t('Acerca de Parla'), 'about')}
       </div>
-      <div style="padding:10px 6px 0">
+      <div style="padding:0 10px 10px;font-size:13px;color:var(--text-3)">${t('Versión de prueba')} ${APP_VERSION}</div>
+      <div style="padding:0 6px">
         <${Seg} value=${s.settings.theme} onChange=${(v) => setSettings({ theme: v })} options=${[
           { value: 'light', icon: 'sun', label: '' },
           { value: 'system', label: t('Auto') },
@@ -118,9 +119,12 @@ export async function showConnectError() {
   if (v) share(diagText(), 'Parla diagnóstico');
 }
 
-export function NewConvSheet() {
-  const [place, setPlace] = useState('inperson');
+export function NewConvSheet({ initial = 'inperson' }) {
+  const [place, setPlace] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const mine = trCode(store.profile.lang);
+  const [lang, setLang] = useState(store.settings.faceLang && trCode(store.settings.faceLang) !== mine ? store.settings.faceLang : (mine === 'en' ? 'es' : 'en'));
+  const one = place === 'one';
   return html`<${Sheet} title=${t('Modo conversación')}>
     <p class="explain">${t('Para hablar entre varias personas, cada una con su móvil (hasta 6). Tú hablas o escribes en tu idioma y a cada uno le llega en el suyo. Mientras uno habla, los demás esperan su turno y ven en directo lo que se está diciendo.')}</p>
     <div class="field">
@@ -128,15 +132,25 @@ export function NewConvSheet() {
       <${Seg} value=${place} onChange=${setPlace} options=${[
         { value: 'inperson', label: t('En el mismo sitio') },
         { value: 'remote', label: t('A distancia') },
+        { value: 'one', label: t('Un solo móvil') },
       ]} />
     </div>
+    ${one ? html`<div class="field">
+      <span>${t('Idioma de la otra persona')}</span>
+      <button class="select-row" onClick=${() => openSheet('lang', {
+        value: lang, title: t('Idioma de la otra persona'),
+        onPick: (id) => { setSettings({ faceLang: id }); openSheet('new-conv', { initial: 'one' }); },
+      })}><${Icon} name="globe" size=${20} /><span class="v">${langLabel(lang)}</span><${Icon} name="down" size=${20} /></button>
+    </div>` : null}
     <div class="info-card">
-      ${place === 'inperson'
+      ${one ? t('Para dos personas cara a cara: pon el móvil entre los dos y cada uno verá su mitad de la pantalla.') : place === 'inperson'
         ? t('Los mensajes llegarán como texto para evitar que los móviles se oigan entre sí. Cada uno puede activar la voz cuando quiera.')
         : t('Cada uno recibe los mensajes como prefiera: texto, voz o las dos cosas.')}
     </div>
-    <button class="btn block" disabled=${busy} onClick=${() => createSession('conv', { place }, setBusy)}>
-      ${busy ? html`<${Spinner} />` : null}${busy ? t('Conectando…') : t('Crear conversación')}
+    <button class="btn block" disabled=${busy} onClick=${() => {
+      if (one) { closeSheet(); navigate('face', { lang }); } else createSession('conv', { place }, setBusy);
+    }}>
+      ${busy ? html`<${Spinner} />` : null}${busy ? t('Conectando…') : one ? t('Empezar') : t('Crear conversación')}
     </button>
   </${Sheet}>`;
 }

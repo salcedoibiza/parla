@@ -7,6 +7,7 @@ globalThis.window = {
   __PARLA_BROKERS__: [S.urls.mqtt, S.urls.mqtt, S.urls.mqtt],
   __PARLA_TRANSLATE_URL__: S.urls.tr,
   addEventListener() {},
+  removeEventListener() {},
 };
 const { Session } = await import('../web/src/core/session.js');
 const langs = ['it', 'fr', 'de', 'en', 'pt', 'nl', 'ja', 'ko', 'zh-CN', 'ru'];

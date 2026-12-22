@@ -4,7 +4,8 @@ import fs from 'fs';
 import path from 'path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const ACC = '#4F46E5';
+const ACC = '#1D4FD7';
+const BACK_FILL = '#FF9A5C';
 const BACK = 'M57,30 H67 A13,13 0 0 1 80,43 V68 L69,60 H57 A13,13 0 0 1 44,47 V43 A13,13 0 0 1 57,30 Z';
 const FRONT = 'M41,44 H51 A13,13 0 0 1 64,57 V61 A13,13 0 0 1 51,74 H39 L28,82 V57 A13,13 0 0 1 41,44 Z';
 
@@ -15,7 +16,7 @@ function svg({ rounded, circle, full }) {
   // En el icono "maskable" la marca se reduce para caber en la zona segura
   const g = full ? 'transform="translate(10.8 10.8) scale(0.8)"' : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">${bg}<g ${g}>
-    <path fill="#fff" fill-opacity="0.5" d="${BACK}"/>
+    <path fill="${BACK_FILL}" d="${BACK}"/>
     <path fill="#fff" stroke="${ACC}" stroke-width="4" d="${FRONT}"/></g></svg>`;
 }
 
@@ -24,11 +25,11 @@ const jobs = [
   { out: 'web/public/icons/icon-512.png', size: 512, opt: { rounded: 24 } },
   { out: 'web/public/icons/icon-180.png', size: 180, opt: { full: true } },
   { out: 'web/public/icons/icon-maskable-512.png', size: 512, opt: { full: true } },
-  { out: 'android/res/mipmap-mdpi/ic_launcher.png', size: 48, opt: { circle: true } },
-  { out: 'android/res/mipmap-hdpi/ic_launcher.png', size: 72, opt: { circle: true } },
-  { out: 'android/res/mipmap-xhdpi/ic_launcher.png', size: 96, opt: { circle: true } },
-  { out: 'android/res/mipmap-xxhdpi/ic_launcher.png', size: 144, opt: { circle: true } },
-  { out: 'android/res/mipmap-xxxhdpi/ic_launcher.png', size: 192, opt: { circle: true } },
+  { out: 'android/app/src/main/res/mipmap-mdpi/ic_launcher.png', size: 48, opt: { circle: true } },
+  { out: 'android/app/src/main/res/mipmap-hdpi/ic_launcher.png', size: 72, opt: { circle: true } },
+  { out: 'android/app/src/main/res/mipmap-xhdpi/ic_launcher.png', size: 96, opt: { circle: true } },
+  { out: 'android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png', size: 144, opt: { circle: true } },
+  { out: 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', size: 192, opt: { circle: true } },
 ];
 
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });

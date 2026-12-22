@@ -184,7 +184,7 @@ try {
   ok(/Fran/i.test(btxt) && /(Ingl|Angl)/i.test(btxt) && /Itali/i.test(btxt), `Aviso: ${btxt.trim().slice(0, 110)}`);
   await shot(carla, 'L3-banner');
   await carla.click('.tr-banner .btn');
-  await carla.waitForFunction(() => document.querySelector('.tr-banner') && document.querySelector('.tr-banner').textContent.includes('Descargando'), null, { timeout: 3000 });
+  await carla.waitForFunction(() => document.querySelector('.tr-banner') && document.querySelector('.tr-banner').textContent.match(/Descargando|Downloading/), null, { timeout: 3000 });
   ok(true, 'Al pulsar Descargar se ve que está descargando');
   const dls = await carla.evaluate(() => window.__downloads.slice().sort().join(','));
   ok(dls === 'en,fr,it', `Descarga los que faltan (${dls})`);

@@ -4,7 +4,7 @@ import { Icon } from './icons.js';
 import { store, subscribe, closeSheet, toast } from '../core/store.js';
 import { t, uiLangId } from '../core/i18n.js';
 import { LANGS, localName, lang as langInfo, trCode } from '../core/langs.js';
-import { hasLocalTr, hasMlKit, onModels, refreshModels, modelsState, missingFor, downloadFor, missingMB, mlCode } from '../core/localtr.js';
+import { hasLocalTr, hasMlKit, onModels, refreshModels, modelsState, missingFor, downloadFor, missingMB, mlCode, chromeOffer, chromePrepare } from '../core/localtr.js';
 import { qrPath } from '../core/qr.js';
 import { startCamera, stopCamera, photoFromFile, photoFromVideo } from '../core/media.js';
 import { isApp, openAppSettings } from '../core/native.js';
@@ -36,7 +36,7 @@ export function runBackGuard() {
 }
 
 // ---------- avatar ----------
-const COLORS = ['#6366F1', '#0EA5E9', '#14B8A6', '#22C55E', '#F59E0B', '#F97316', '#EF4444', '#EC4899', '#A855F7', '#64748B'];
+const COLORS = ['#3B5BDB', '#0A78AE', '#0B7A72', '#2B7D43', '#8F6000', '#C9500F', '#C7353A', '#C62F72', '#7444D6', '#53627D'];
 function colorFor(s) {
   let h = 0;
   const str = String(s || '?');
@@ -280,7 +280,20 @@ const dismissedTr = new Set();
 export function LocalTrBanner({ langs }) {
   const st = useModels();
   const [, force] = useReducer((x) => x + 1, 0);
-  if (!hasLocalTr() || !st.ready) return null;
+  if (!hasLocalTr()) return null;
+  // Chrome trae su propio traductor: basta con un toque para prepararlo
+  const mine = trCode(store.profile.lang);
+  const offer = chromeOffer(langs.filter(Boolean).map(trCode), mine);
+  const okey = `chrome-${offer.langs.join(',')}`;
+  if (offer.langs.length && !dismissedTr.has(okey)) {
+    return html`<div class="banner accent tr-banner">
+      <${Icon} name="bolt" size=${20} />
+      <span class="grow">${t('Activa la traducción instantánea de tu navegador.')}</span>
+      <button class="btn small" onClick=${() => chromePrepare(offer.langs, mine)}>${t('Activar')}</button>
+      <button class="icon-btn" aria-label=${t('Cerrar')} onClick=${() => { dismissedTr.add(okey); force(); }}><${Icon} name="x" size=${18} /></button>
+    </div>`;
+  }
+  if (!st.ready) return null;
   // En la web solo se sugiere a quien ya ha descargado algún idioma (los modelos pesan bastante)
   if (!hasMlKit() && !st.downloaded.size) return null;
   const trs = [...new Set(langs.filter(Boolean).map((id) => mlCode(trCode(id))))];

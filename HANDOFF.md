@@ -1,7 +1,7 @@
 # Parla: documento de traspaso
 
 Este documento sirve para que otro asistente (u otra persona) entienda lo que hay hecho en Parla
-y pueda seguir mejorándolo. Está al día con la **versión 0.4.0** (13 de octubre de 2026).
+y pueda seguir mejorándolo. Está al día con la **versión 0.5.0** (22 de diciembre de 2026).
 
 ---
 
@@ -31,9 +31,11 @@ jerga, y que cada entrega sea algo que pueda instalar y probar (APK + web public
   otro móvil con un QR cifrado (Ajustes → Cuenta y dispositivos).
 - **Android primero.** Si funciona bien, después iPhone.
 - **Estilo moderno, minimalista y muy fácil de usar,** pero «no tan plano» (sombras, colores por modo).
+  En la 0.5.0 pidió que se viera más profesional y bonita «pero igual de sencilla de usar».
 - **Menú principal:** cinco rectángulos iguales, uno debajo de otro, con estos nombres exactos y sin
   subtítulo: «Modo conversación», «Modo discurso», «Modo escucha», «Modo lectura», «Unirse».
-  La explicación de cada modo sale al entrar en él.
+  La explicación de cada modo sale al entrar en él. (Por eso «cara a cara» no es un sexto botón: está dentro de
+  «Modo conversación», en «¿Dónde estáis?» → «Un solo móvil».)
 - Arriba a la izquierda, foto, nombre e idioma; arriba a la derecha, el menú (historial, idiomas sin
   conexión, compartir internet, ajustes, cuenta, acerca de, tema claro/oscuro).
 - **Modo conversación:** hasta 6 personas. Mientras uno habla, los demás no pueden hablar (ven en
@@ -77,9 +79,22 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
   directo mientras se habla, `h` peticiones al anfitrión (turno, mano levantada), `p/<uid>` presencia,
   `d/<uid>` mensajes directos (turno concedido, expulsión…).
 - Si el anfitrión se va, otro móvil toma el relevo.
+- **Cortes de red (0.5.0):** cada móvil guarda los últimos 80 mensajes tal como llegaron (`log`). Al reconectar,
+  pide lo que le falta por `d/<uid>` (`sync-req` → `sync`): los invitados al anfitrión, el anfitrión a los demás.
+  Solo se devuelve lo dicho desde que esa persona entró. Lo recuperado se coloca por hora y no se lee en voz alta.
+  Un mensaje sin confirmar sale como «Se enviará al recuperar la conexión». Las ausencias de menos de 3,5 s no se anuncian.
+- **Relevos (0.5.0):** en un discurso con más de 3 idiomas, quien habla traduce en directo a los 3 más usados y el
+  anfitrión elige un oyente por cada idioma que sobra (`state.relays`), que lo traduce y lo reparte (`ltr` en el tema `l`).
+  Solo se eligen móviles con `v >= 2` en su presencia, así que convive con la 0.4.0. La frase terminada la sigue
+  traduciendo quien habla a todos los idiomas.
 - Límites: `MAX_CONV = 6`, `MAX_TALK = 200`.
 
 ### Traducción (`core/translate.js`, `core/localtr.js`, `core/mt.js`)
+- **Límites de Google (0.5.0):** si un servicio responde 403/429/503 (o no contesta 3 veces seguidas), descansa de 30 s
+  a 10 min (`gates` en `translate.js`) y mientras tanto traduce el móvil. El texto en directo (`live: true`) no gasta los
+  servicios de reserva. Los textos largos se parten por frases (`splitText`).
+- **Por qué no se usa la API de Gemini:** las condiciones de Google exigen el servicio de pago para apps con usuarios
+  en la UE, y no permiten apps que puedan usar menores. Además la clave quedaría a la vista (el código es público).
 - **Con internet:** el traductor web gratuito de Google (`translate.googleapis.com`, `client=gtx`;
   no es una API oficial). Alternativas si falla: el de Android, `clients5.google.com` y MyMemory.
 - **Quien habla traduce** a todos los idiomas de la sesión y lo envía; mientras habla, va mandando
@@ -93,17 +108,31 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
     Hugging Face y se guardan en Cache Storage. La lista de modelos (`core/mtindex-data.js`) se
     genera con `tools/mtindex.mjs` a partir del registro de Mozilla.
   - Lo del dispositivo sale primero y, con conexión, la traducción de Google lo sustituye.
+  - **Gemini Nano** (`core/nano.js`, `Nano.java`, ML Kit GenAI Prompt API): en móviles compatibles, para mensajes
+    terminados cuando no hay internet o Google limita. El usuario lo descarga en «Idiomas sin conexión»; si el móvil
+    no es compatible, no aparece. Pide Android 8, por eso el `overrideLibrary` del manifiesto.
+  - **Traductor de Chrome** (`core/chrome.js`, Translator API): solo web, ordenador y Android desde Chrome 161. Hace
+    falta un toque del usuario para prepararlo (aviso «Activa la traducción instantánea de tu navegador»).
 - **Ojo con la memoria de Bergamot:** unos 250 MB por modelo cargado (una traducción entre dos
   idiomas que no son el inglés usa dos). Por eso en la app manda ML Kit, solo hay 2–3 modelos
   cargados a la vez y el motor se cierra a los 90 s sin uso. En móviles con poca memoria no se ofrece.
 
 ### Voz, lectura y escucha
 - Dictado (`core/speech.js`): reconocimiento de voz de Android en la app; Web Speech API en la web.
+  Sin internet (o si falla la red) la app pasa sola al reconocimiento que Android lleva dentro (`OfflineSpeech.java`,
+  Android 12+; la descarga por idioma desde la app, Android 13+).
 - Lectura en voz alta (`core/tts.js`): voces del sistema.
 - Modo lectura (`core/ocr.js`, `ui/read.js`): ML Kit Text Recognition en la app; Tesseract.js en la web.
 - Modo escucha (`core/listen.js`, `core/voices.js`, `VoiceTracker.java`): dictado continuo y
   separación aproximada de voces por el tono (YIN). Separa bien voces muy distintas; dos voces
   parecidas pueden salir como una.
+
+### Pantallas y estilo (0.5.0)
+- Tipografía Commissioner (latino, cirílico y griego con el mismo dibujo). Colores en `:root` de `styles.css`: fondo
+  claro azulado, tinta azul marino y un color por modo (`--m-conv`, `--m-talk`, `--m-listen`, `--m-read`, `--m-join`).
+  Colores sólidos con un relieve suave (`--lift`), sin degradados. Dibujos de los modos en `ui/art.js`.
+- `ui/face.js` cara a cara, `ui/phrases.js` frases rápidas, `ui/pdf.js` PDF (abre «Imprimir / Guardar como PDF»).
+- En pantallas de 1000 px o más, la web muestra al lado una presentación con QR (`Desk` en `ui/app.js`).
 
 ### Otros
 - Estado y guardado local: `core/store.js` (localStorage). Historial solo en el dispositivo
@@ -132,6 +161,7 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
 npm ci
 node tools/build.mjs --dev                 # web de pruebas en web/dist
 node tools/e2e.mjs                         # varios "móviles" en Chromium (broker y traductor locales)
+node tools/e2e-red.mjs                     # cortes de red, relevos, frases, cara a cara, PDF, ordenador
 node tools/e2e-mt.mjs <modelos-gz>         # traducción con modelos de Mozilla (carpeta <par>/<archivo>.gz)
 ```
 Las pruebas usan Playwright con Chromium y `tools/testserver.mjs` (broker MQTT local, traductor
@@ -161,8 +191,9 @@ cp out/Parla-X.Y.Z.apk docs/parla.apk     # tras firmar
 
 ## 5. Limitaciones y riesgos conocidos
 
-- **No se ha probado en un móvil real** lo de la 0.4.0 (solo con móviles simulados y en un navegador
-  de escritorio real). El dueño sí probó versiones anteriores en su Android.
+- **No se ha probado en un móvil real** lo de la 0.4.0 y la 0.5.0 (solo con móviles simulados). En especial hay que
+  comprobar en un móvil: Gemini Nano, el dictado sin internet, el PDF y el traductor de Chrome en Android.
+  El dueño sí probó versiones anteriores en su Android.
 - El traductor web de Google que se usa **no es oficial**: es gratis, pero Google podría limitarlo.
 - Los **servidores MQTT públicos** no garantizan capacidad. Con 200 oyentes simulados en un broker
   local funcionó (0,2 s), pero no se ha probado con 200 personas reales en los servidores públicos.
@@ -177,14 +208,12 @@ cp out/Parla-X.Y.Z.apk docs/parla.apk     # tras firmar
 
 ## 6. Ideas pendientes (de más a menos útiles, según lo hablado)
 
-1. **Dictado por voz sin internet** con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
-   (Apache-2.0): reconocimiento en el móvil, y mejor separación de voces en el modo escucha.
+1. **Mejor separación de voces** en el modo escucha (y dictado propio en móviles sin el de Android) con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+   (Apache-2.0).
 2. Probar a fondo en móviles reales (memoria, batería, cortes de red) y corregir lo que salga.
 3. Versión para **iPhone** (la web ya funciona en Safari; faltaría la app).
 4. **Cuenta con correo** opcional para usar el mismo perfil en varios dispositivos, sin coste.
-5. Modo **«Cara a cara»**: un solo móvil con la pantalla partida.
-6. **Frases rápidas** ya traducidas («¿Puedes repetirlo?», «Más despacio»).
-7. **Exportar el historial** a PDF.
+5. **Gemini Nano también con internet**, si al dueño le gusta más cómo traduce que la web de Google.
 
 ---
 
@@ -194,3 +223,4 @@ cp out/Parla-X.Y.Z.apk docs/parla.apk     # tras firmar
 - **0.2.0:** se arregla el «se queda cargando» (varios servidores a la vez), menú de 5 modos, modo escucha, lectura en directo con la cámara, diseño menos plano.
 - **0.3.0 / 0.3.1:** mucha menos latencia (traducción mientras se habla), colores por persona, voces en escucha, OCR con ML Kit, traducción en el móvil con ML Kit e idiomas sin conexión.
 - **0.4.0:** traducción sin conexión también en la web (modelos de Mozilla + Bergamot), euskera y serbio sin conexión en la app, recuperación si Android cierra la parte web, firma sin SDK, clave de firma nueva.
+- **0.5.0:** se recuperan los mensajes tras un corte, menos peticiones a Google y descanso si limita, textos largos enteros, Gemini Nano, traductor de Chrome, dictado sin internet, cara a cara, frases rápidas, PDF y rediseño completo (app, web, icono).

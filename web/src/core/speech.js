@@ -185,7 +185,7 @@ export class Dictation {
       onError: (code) => {
         if (code === 'nomatch' || code === 'timeout') return;
         this.errors++;
-        if (code === 'permission' || code === 'unavailable' || code === 'language' || this.errors > 2) {
+        if (code === 'permission' || code === 'unavailable' || /^language/.test(code) || this.errors > 2) {
           this.cb.onError && this.cb.onError(code);
           this.active = false;
         }
@@ -292,7 +292,7 @@ export class SpeechStream {
       onError: (code) => {
         if (code === 'nomatch' || code === 'timeout') return;
         this.errors++;
-        if (code === 'permission' || code === 'unavailable' || code === 'language' || this.errors > 6) {
+        if (code === 'permission' || code === 'unavailable' || /^language/.test(code) || this.errors > 6) {
           this.cb.onError && this.cb.onError(code);
           this.stop();
         }
