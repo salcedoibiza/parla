@@ -10,7 +10,7 @@ const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 export function historyHtml(h, title) {
   const ids = [...new Set((h.messages || []).filter((m) => !m.own).map((m) => m.uid))];
-  const color = (m) => (m.own ? '#1d4fd7' : SPEAKER_COLORS[ids.indexOf(m.uid) % SPEAKER_COLORS.length]);
+  const color = (m) => (m.own ? '#4f46e5' : SPEAKER_COLORS[ids.indexOf(m.uid) % SPEAKER_COLORS.length]);
   const people = Object.values(h.participants || {}).map((p) => `${esc(p.name)} (${esc(langLabel(p.lang))})`).join(', ');
   const rows = (h.messages || []).map((m) => {
     const who = m.own ? t('Yo') : m.name;
@@ -20,9 +20,9 @@ export function historyHtml(h, title) {
   }).join('');
   const ui = uiLangId();
   return `<!doctype html><html lang="${langInfo(ui).bcp}" dir="${isRtl(ui) ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page{margin:18mm 16mm}body{font:12pt/1.45 system-ui,Roboto,"Segoe UI","Noto Sans",sans-serif;color:#101b30;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-h1{font-size:19pt;line-height:1.2;margin:0 0 4pt}.i{color:#4a5872;font-size:10.5pt;margin:0 0 3pt}hr{border:0;border-top:1px solid #d3dbe8;margin:12pt 0}
-.m{margin:0 0 11pt;break-inside:avoid;overflow-wrap:anywhere}.w{font-weight:600;font-size:10.5pt}.w span{font-weight:400;color:#6a7790}.o{color:#4a5872;font-size:10.5pt;margin-top:1pt}
+@page{margin:18mm 16mm}body{font:12pt/1.45 system-ui,Roboto,"Segoe UI","Noto Sans",sans-serif;color:#0d0d14;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1{font-size:19pt;line-height:1.2;margin:0 0 4pt}.i{color:#575766;font-size:10.5pt;margin:0 0 3pt}hr{border:0;border-top:1px solid #e4e4ec;margin:12pt 0}
+.m{margin:0 0 11pt;break-inside:avoid;overflow-wrap:anywhere}.w{font-weight:600;font-size:10.5pt}.w span{font-weight:400;color:#8a8a99}.o{color:#575766;font-size:10.5pt;margin-top:1pt}
 </style></head><body><h1>${esc(title)}</h1><p class="i">${esc(formatDateTime(h.startedAt))}</p>${people ? `<p class="i">${people}</p>` : ''}<hr>${rows}</body></html>`;
 }
 

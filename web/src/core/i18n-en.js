@@ -1,6 +1,8 @@
 // Interfaz en inglés. La clave es el texto en español.
 export const EN = {
-  'Un solo móvil': 'One phone',
+  'Un móvil': 'One phone',
+  '1 oyente': '1 listener',
+  '1 solicitud para hablar': '1 request to speak',
   'Idioma de la otra persona': "The other person's language",
   'Para dos personas cara a cara: pon el móvil entre los dos y cada uno verá su mitad de la pantalla.': 'For two people face to face: put the phone between you and each one sees their half of the screen.',
   'Toca tu micro y habla. La otra persona lo leerá en su idioma, en su lado de la pantalla.': 'Tap your mic and speak. The other person will read it in their language, on their side of the screen.',
@@ -25,10 +27,7 @@ export const EN = {
   'Has recuperado 1 mensaje de cuando no tenías conexión': 'You got back 1 message from while you were offline',
   'Has recuperado {n} mensajes de cuando no tenías conexión': 'You got back {n} messages from while you were offline',
   'Sin internet hace falta descargar ese idioma para dictar: Menú → Idiomas sin conexión.': 'Without internet you need to download that language for dictation: Menu → Offline languages.',
-  'Guardar en PDF': 'Save as PDF',
-  'Habla o escribe en tu idioma y los demás lo reciben en el suyo, al momento. Gratis y sin registrarse.': 'Speak or type in your language and everyone else gets it in theirs, right away. Free, no sign-up.',
-  'Escanea el código para abrir Parla en tu móvil.': 'Scan the code to open Parla on your phone.',
-  'Descargar para Android': 'Download for Android',
+  'Guardar PDF': 'Save PDF',
   'Activa la traducción instantánea de tu navegador.': "Turn on your browser's instant translation.",
   'Activar': 'Turn on',
   'Listo en tu idioma, funciona sin internet': 'Ready in your language, works without internet',

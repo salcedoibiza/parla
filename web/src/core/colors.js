@@ -1,15 +1,15 @@
 // Colores para distinguir a cada persona que habla (y cada voz en el modo escucha).
-// Se leen bien sobre fondo claro; en modo noche styles.css los aclara. No incluye el cobalto,
+// Tonos medios que se leen bien sobre fondo claro y oscuro. No incluye el índigo,
 // que es el color de tus propios mensajes.
 export const SPEAKER_COLORS = [
-  '#C9500F', // naranja
-  '#0A78AE', // azul cielo
-  '#12805A', // esmeralda
-  '#C62F72', // rosa
-  '#7444D6', // violeta
-  '#8F6000', // ámbar
-  '#C7353A', // rojo
-  '#0B7A72', // verde azulado
+  '#F2711C', // naranja
+  '#0EA5E9', // azul cielo
+  '#10B981', // esmeralda
+  '#E8478B', // rosa
+  '#8B5CF6', // violeta
+  '#CA8A04', // ámbar
+  '#E5484D', // rojo
+  '#0D9488', // verde azulado
 ];
 
 function hash(s) {

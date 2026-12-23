@@ -36,7 +36,7 @@ export function runBackGuard() {
 }
 
 // ---------- avatar ----------
-const COLORS = ['#3B5BDB', '#0A78AE', '#0B7A72', '#2B7D43', '#8F6000', '#C9500F', '#C7353A', '#C62F72', '#7444D6', '#53627D'];
+const COLORS = ['#6366F1', '#0EA5E9', '#14B8A6', '#22C55E', '#F59E0B', '#F97316', '#EF4444', '#EC4899', '#A855F7', '#64748B'];
 function colorFor(s) {
   let h = 0;
   const str = String(s || '?');
@@ -88,7 +88,7 @@ export function Sheet({ title, children, full = false, onClose }) {
 
 // ---------- selector segmentado ----------
 export function Seg({ value, options, onChange }) {
-  return html`<div class="seg" role="tablist">
+  return html`<div class=${`seg ${options.length > 2 && options.every((o) => o.label) ? 'three' : ''}`} role="tablist">
     ${options.map((o) => html`<button class=${o.value === value ? 'on' : ''} onClick=${() => onChange(o.value)} role="tab" aria-selected=${o.value === value}>
       ${o.icon ? html`<${Icon} name=${o.icon} size=${18} />` : null}${o.label}
     </button>`)}

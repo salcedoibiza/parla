@@ -113,7 +113,7 @@ export function HistoryDetailScreen({ params }) {
     <div class="footer">
       <div class="btn-row">
         <button class="btn ghost" onClick=${async () => { if (await copy(historyToText(h))) toast(t('Conversación copiada')); }}><${Icon} name="copy" size=${20} />${t('Copiar')}</button>
-        <button class="btn" onClick=${() => savePdf(h, titleOf(h))}><${Icon} name="download" size=${20} />${t('Guardar en PDF')}</button>
+        <button class="btn" onClick=${() => savePdf(h, titleOf(h))}><${Icon} name="download" size=${20} />${t('Guardar PDF')}</button>
       </div>
     </div>
   </div>`;

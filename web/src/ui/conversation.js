@@ -66,7 +66,7 @@ export function ConversationScreen({ params }) {
     ${ended || !others.length ? null : html`<${LocalTrBanner} langs=${people.map((p) => p.lang)} />`}
     <div class="body" ref=${scrollRef}>
       ${!session.messages.length && others.length === 0 && !ended ? html`<div class="empty-invite">
-        <span class="ic-big m-conv"><${Icon} name="chat" size=${34} /></span>
+        <span class="ic-big"><${Icon} name="chat" size=${30} /></span>
         <h3>${t('Modo conversación')}</h3>
         <p>${t('Hasta 6 personas, cada una con su móvil. Habla o escribe en tu idioma y a cada uno le llega en el suyo, por texto, por voz o de las dos formas. Mientras uno habla, los demás esperan su turno.')}</p>
         <button class="btn" onClick=${() => openInvite(session)}><${Icon} name="qr" size=${20} />${t('Invitar con código QR')}</button>

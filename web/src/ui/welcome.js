@@ -5,7 +5,6 @@ import { store, createProfile, openSheet } from '../core/store.js';
 import { t } from '../core/i18n.js';
 import { guessLang } from '../core/langs.js';
 import { langLabel } from './common.js';
-import { SameWords } from './art.js';
 
 export function Welcome() {
   const [name, setName] = useState('');
@@ -18,12 +17,11 @@ export function Welcome() {
     createProfile({ name, lang, photo: photo.photo, photoSmall: photo.photoSmall });
   };
 
-  return html`<div class="screen root">
+  return html`<div class="screen root tinted">
     <div class="body">
       <div class="welcome">
         <div class="logo-row"><${Logo} size=${38} /><span class="wordmark">parla</span></div>
-        ${invited ? null : html`<${SameWords} />`}
-        <h1>${t('Cada uno en su móvil.')}<br />${t('Cada uno en su idioma.')}</h1>
+        <h1>${t('Cada uno en su móvil.')}<br /><em>${t('Cada uno en su idioma.')}</em></h1>
         <p class="lead">${invited ? t('Te han invitado a una conversación. Crea tu perfil para unirte.') : t('Crea tu perfil en unos segundos. No hace falta registrarse.')}</p>
 
         <div class="welcome-card">

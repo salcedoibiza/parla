@@ -145,7 +145,7 @@ export function ListenScreen() {
     <div class="body" ref=${bodyRef}>
       <div class="listen-body">
         ${!segs.length && !eng.partial.text ? html`<div class="empty-invite">
-          <span class="ic-big m-listen"><${Icon} name="wave" size=${34} /></span>
+          <span class="ic-big" style="background:linear-gradient(140deg,#f472b6,#c026d3);box-shadow:0 12px 24px -10px rgba(192,38,211,.55)"><${Icon} name="wave" size=${30} /></span>
           <h3>${eng.running ? t('Escuchando…') : t('Modo escucha')}</h3>
           <p>${eng.running
             ? t('Acerca el móvil al sonido. Irán apareciendo aquí las frases traducidas.')
@@ -176,7 +176,7 @@ export function ListenScreen() {
         <button class="icon-btn soft" style="width:52px;height:52px" disabled=${!segs.length} onClick=${() => { eng.reset(); toast(t('Guardado en el historial')); }} aria-label=${t('Empezar de nuevo')}>
           <${Icon} name="refresh" />
         </button>
-        <button class=${`listen-btn m-listen ${eng.running ? 'on' : ''}`} onClick=${toggle} aria-label=${eng.running ? t('Pausar') : t('Empezar a escuchar')}>
+        <button class=${`listen-btn ${eng.running ? 'on' : ''}`} onClick=${toggle} aria-label=${eng.running ? t('Pausar') : t('Empezar a escuchar')}>
           <${Icon} name=${eng.running ? 'pause' : 'play'} size=${34} />
         </button>
         <span style="width:52px"></span>

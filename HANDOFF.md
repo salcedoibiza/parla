@@ -1,7 +1,7 @@
 # Parla: documento de traspaso
 
 Este documento sirve para que otro asistente (u otra persona) entienda lo que hay hecho en Parla
-y pueda seguir mejorándolo. Está al día con la **versión 0.5.0** (22 de diciembre de 2026).
+y pueda seguir mejorándolo. Está al día con la **versión 0.5.1** (23 de diciembre de 2026).
 
 ---
 
@@ -31,11 +31,12 @@ jerga, y que cada entrega sea algo que pueda instalar y probar (APK + web public
   otro móvil con un QR cifrado (Ajustes → Cuenta y dispositivos).
 - **Android primero.** Si funciona bien, después iPhone.
 - **Estilo moderno, minimalista y muy fácil de usar,** pero «no tan plano» (sombras, colores por modo).
-  En la 0.5.0 pidió que se viera más profesional y bonita «pero igual de sencilla de usar».
+  En la 0.5.0 se probó un rediseño (colores sólidos por modo, letra e icono nuevos) y **no le gustó: «se ve más barato»**.
+  En la 0.5.1 se volvió al diseño y al icono de la 0.4.0. No cambiar el aspecto sin enseñárselo antes en imágenes.
 - **Menú principal:** cinco rectángulos iguales, uno debajo de otro, con estos nombres exactos y sin
   subtítulo: «Modo conversación», «Modo discurso», «Modo escucha», «Modo lectura», «Unirse».
   La explicación de cada modo sale al entrar en él. (Por eso «cara a cara» no es un sexto botón: está dentro de
-  «Modo conversación», en «¿Dónde estáis?» → «Un solo móvil».)
+  «Modo conversación», en «¿Dónde estáis?» → «Un móvil».)
 - Arriba a la izquierda, foto, nombre e idioma; arriba a la derecha, el menú (historial, idiomas sin
   conexión, compartir internet, ajustes, cuenta, acerca de, tema claro/oscuro).
 - **Modo conversación:** hasta 6 personas. Mientras uno habla, los demás no pueden hablar (ven en
@@ -127,12 +128,11 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
   separación aproximada de voces por el tono (YIN). Separa bien voces muy distintas; dos voces
   parecidas pueden salir como una.
 
-### Pantallas y estilo (0.5.0)
-- Tipografía Commissioner (latino, cirílico y griego con el mismo dibujo). Colores en `:root` de `styles.css`: fondo
-  claro azulado, tinta azul marino y un color por modo (`--m-conv`, `--m-talk`, `--m-listen`, `--m-read`, `--m-join`).
-  Colores sólidos con un relieve suave (`--lift`), sin degradados. Dibujos de los modos en `ui/art.js`.
+### Pantallas y estilo
+- Tipografía Inter, fondo gris muy claro, tarjetas blancas con sombra, degradado índigo y un icono de color por modo.
+- Android agranda la letra del WebView según el ajuste «Tamaño de fuente» del móvil (limitado al 150 %): usar `min-height`
+  y no `height` en lo que lleve texto, y pasar `tools/textfit.mjs` después de tocar pantallas.
 - `ui/face.js` cara a cara, `ui/phrases.js` frases rápidas, `ui/pdf.js` PDF (abre «Imprimir / Guardar como PDF»).
-- En pantallas de 1000 px o más, la web muestra al lado una presentación con QR (`Desk` en `ui/app.js`).
 
 ### Otros
 - Estado y guardado local: `core/store.js` (localStorage). Historial solo en el dispositivo
@@ -161,7 +161,8 @@ docs/                      web publicada en GitHub Pages (se genera, no se edita
 npm ci
 node tools/build.mjs --dev                 # web de pruebas en web/dist
 node tools/e2e.mjs                         # varios "móviles" en Chromium (broker y traductor locales)
-node tools/e2e-red.mjs                     # cortes de red, relevos, frases, cara a cara, PDF, ordenador
+node tools/e2e-red.mjs                     # cortes de red, relevos, frases, cara a cara, PDF
+node tools/textfit.mjs                     # textos que se pisan o se cortan (pantallas estrechas y letra grande)
 node tools/e2e-mt.mjs <modelos-gz>         # traducción con modelos de Mozilla (carpeta <par>/<archivo>.gz)
 ```
 Las pruebas usan Playwright con Chromium y `tools/testserver.mjs` (broker MQTT local, traductor
@@ -224,3 +225,4 @@ cp out/Parla-X.Y.Z.apk docs/parla.apk     # tras firmar
 - **0.3.0 / 0.3.1:** mucha menos latencia (traducción mientras se habla), colores por persona, voces en escucha, OCR con ML Kit, traducción en el móvil con ML Kit e idiomas sin conexión.
 - **0.4.0:** traducción sin conexión también en la web (modelos de Mozilla + Bergamot), euskera y serbio sin conexión en la app, recuperación si Android cierra la parte web, firma sin SDK, clave de firma nueva.
 - **0.5.0:** se recuperan los mensajes tras un corte, menos peticiones a Google y descanso si limita, textos largos enteros, Gemini Nano, traductor de Chrome, dictado sin internet, cara a cara, frases rápidas, PDF y rediseño completo (app, web, icono).
+- **0.5.1:** vuelve el diseño y el icono de la 0.4.0 (las funciones de la 0.5.0 se quedan) y se corrigen los textos que se pisaban en móviles estrechos o con letra grande.

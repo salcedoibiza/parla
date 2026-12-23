@@ -112,7 +112,7 @@ export function JoinScreen({ params }) {
           </${CameraView}>
         </div>`}
         <p class="center-note" style="margin-top:-4px">${t('Apunta al código QR de la otra persona.')}
-          <button class="btn link" style="height:auto;padding:0 4px;display:inline" onClick=${() => fileRef.current && fileRef.current.click()}>${t('Usar una imagen')}</button>
+          <button class="btn link" style="min-height:0;padding:0 4px;display:inline" onClick=${() => fileRef.current && fileRef.current.click()}>${t('Usar una imagen')}</button>
         </p>
         <input ref=${fileRef} type="file" accept="image/*" class="visually-hidden" onChange=${onFile} />
         <div class="or">${t('o escribe el código')}</div>

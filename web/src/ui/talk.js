@@ -58,7 +58,7 @@ function HostView({ session }) {
         <button class="icon-btn soft" onClick=${() => openInvite(session)} aria-label=${t('Invitar')}><${Icon} name="qr" /></button>
       `} />
     ${ended ? null : html`<div class="subbar">
-      <span class="chip"><${Icon} name="users" size=${17} />${t('{n} oyentes', { n: listeners })}</span>
+      <span class="chip"><${Icon} name="users" size=${17} />${listeners === 1 ? t('1 oyente') : t('{n} oyentes', { n: listeners })}</span>
       <span class="grow"></span>
       <${OutputSeg} value=${output} onChange=${setOutput} />
     </div>`}
@@ -70,12 +70,12 @@ function HostView({ session }) {
     </div>` : null}
     ${session.hands.length && !floorOther && !ended ? html`<div class="banner">
       <${Icon} name="hand" size=${20} />
-      <span class="grow">${t('{n} solicitudes para hablar', { n: session.hands.length })}</span>
+      <span class="grow">${session.hands.length === 1 ? t('1 solicitud para hablar') : t('{n} solicitudes para hablar', { n: session.hands.length })}</span>
       <button class="btn small soft" onClick=${() => openSheet('hands', { session })}>${t('Ver')}</button>
     </div>` : null}
     <div class="body" ref=${scrollRef}>
       ${!session.messages.length && listeners === 0 && !ended ? html`<div class="empty-invite">
-        <span class="ic-big m-talk"><${Icon} name="megaphone" size=${34} /></span>
+        <span class="ic-big" style="background:linear-gradient(140deg,#ffa24d,#f5572d);box-shadow:0 12px 24px -10px rgba(245,87,45,.5)"><${Icon} name="megaphone" size=${30} /></span>
         <h3>${t('Invita a tus oyentes')}</h3>
         <p>${t('Que escaneen el código con Parla. Cuando empieces a hablar, cada uno verá y oirá lo que dices en su idioma, frase a frase.')}</p>
         <button class="btn" onClick=${() => openInvite(session)}><${Icon} name="qr" size=${20} />${t('Mostrar código QR')}</button>
@@ -133,7 +133,7 @@ function ListenerView({ session }) {
       title=${st.title || t('Modo discurso')}
       sub=${ended ? t('Terminada') : t('Discurso de {name}', { name: st.hostName || '' })} />
     ${ended ? null : html`<div class="subbar">
-      <span class="chip">${langLabel(st.hostLang)} <${Icon} name="arrow" size=${15} /> ${langLabel(myLang)}</span>
+      <span class="chip">${st.hostLang === myLang ? langLabel(myLang) : html`${langLabel(st.hostLang)} <${Icon} name="arrow" size=${15} /> ${langLabel(myLang)}`}</span>
       <span class="grow"></span>
       <${OutputSeg} value=${output} onChange=${setOutput} />
     </div>`}
@@ -160,7 +160,7 @@ function ListenerView({ session }) {
           ${last.own ? html`<span dir="auto">${last.text}</span>` : (output === 'voice' ? html`<span style="color:var(--text-2);display:flex;align-items:center;gap:10px"><${Icon} name="volume" size=${26} />${t('Escuchando…')}</span>` : renderText(last))}
           ${!last.own && output !== 'voice' && trCode(last.lang) !== trCode(myLang) ? html`<div class="orig" dir="auto">${last.text}</div>` : null}
         </div>` : html`<div class="subtitle-card muted">
-          <span class="ic-big m-talk"><${Icon} name="megaphone" size=${34} /></span>
+          <span class="ic-big" style="background:linear-gradient(140deg,#ffa24d,#f5572d);box-shadow:0 12px 24px -10px rgba(245,87,45,.5)"><${Icon} name="megaphone" size=${28} /></span>
           <div>${t('Aquí verás lo que dice {name}, en tu idioma, mientras habla.', { name: st.hostName || t('el anfitrión') })}</div>
           <div style="font-size:14.5px;color:var(--text-3)">${t('Si quieres intervenir, pulsa «Pedir la palabra».')}</div>
         </div>`}
@@ -179,7 +179,7 @@ function ListenerView({ session }) {
           <div class="lock-bar" style="flex:2"><span class="dots"><i></i><i></i><i></i></span>${t('Solicitud enviada')}</div>
           <button class="btn ghost" style="flex:1" onClick=${() => session.cancelHand()}>${t('Cancelar')}</button>
         </div>`
-        : html`<button class="btn block soft" style="height:56px" onClick=${() => { session.raiseHand(); vibrate(15); }}>
+        : html`<button class="btn block soft" style="min-height:56px" onClick=${() => { session.raiseHand(); vibrate(15); }}>
           <${Icon} name="hand" size=${22} />${t('Pedir la palabra')}
         </button>`}
     </div>

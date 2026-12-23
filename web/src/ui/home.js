@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
 import { html } from './h.js';
 import { Icon } from './icons.js';
-import { ModeArt } from './art.js';
 import { store, navigate, openSheet, closeSheet, setSettings, toast, choiceDialog } from '../core/store.js';
 import { diagText } from '../core/diag.js';
 import { share } from '../core/native.js';
@@ -17,11 +16,12 @@ export function Home() {
   const s = useStore();
   const p = s.profile;
   const first = (p.name || '').split(/\s+/)[0];
-  const mode = (id, title, onClick) => html`<button class=${`mode m-${id}`} onClick=${onClick}>
-    <h3>${title}</h3>
-    <${ModeArt} mode=${id} />
+  const mode = (cls, icon, title, onClick) => html`<button class=${`mode ${cls}`} onClick=${onClick}>
+    <span class="mi"><${Icon} name=${icon} size=${26} stroke=${2} /></span>
+    <span class="mt"><h3>${title}</h3></span>
+    <span class="go"><${Icon} name="chevron" size=${18} stroke=${2.2} /></span>
   </button>`;
-  return html`<div class="screen root">
+  return html`<div class="screen root tinted">
     <div class="home-head">
       <button class="me" onClick=${() => navigate('settings')} aria-label=${t('Ajustes de perfil')}>
         <${Avatar} name=${p.name} photo=${p.photo} size=${46} seed=${p.uid} />
@@ -38,17 +38,18 @@ export function Home() {
         <p>${t('¿Qué quieres hacer?')}</p>
       </div>
       <div class="modes">
-        ${mode('conv', t('Modo conversación'), () => openSheet('new-conv'))}
-        ${mode('talk', t('Modo discurso'), () => openSheet('new-talk'))}
-        ${mode('listen', t('Modo escucha'), () => navigate('listen'))}
-        ${mode('read', t('Modo lectura'), () => navigate('read'))}
-        ${mode('join', t('Unirse'), () => navigate('join'))}
+        ${mode('m-conv', 'chat', t('Modo conversación'), () => openSheet('new-conv'))}
+        ${mode('m-talk', 'megaphone', t('Modo discurso'), () => openSheet('new-talk'))}
+        ${mode('m-listen', 'wave', t('Modo escucha'), () => navigate('listen'))}
+        ${mode('m-read', 'read', t('Modo lectura'), () => navigate('read'))}
+        ${mode('m-join', 'qr', t('Unirse'), () => navigate('join'))}
       </div>
       ${!isApp && APK_URL ? html`<div class="web-banner">
         <${Icon} name="phone" size=${26} />
         <div class="grow"><b>${t('Descarga la app')}</b>${t('Funciona mejor y sin conexión.')}</div>
         <button class="btn small" onClick=${() => openUrl(APK_URL)}>${t('Descargar')}</button>
       </div>` : null}
+      <div class="home-foot">${t('Versión de prueba')} ${APP_VERSION}</div>
     </div>
   </div>`;
 }
@@ -81,8 +82,7 @@ export function MenuDrawer() {
         ${item('phone', t('Cuenta y dispositivos'), 'account')}
         ${item('info', t('Acerca de Parla'), 'about')}
       </div>
-      <div style="padding:0 10px 10px;font-size:13px;color:var(--text-3)">${t('Versión de prueba')} ${APP_VERSION}</div>
-      <div style="padding:0 6px">
+      <div style="padding:10px 6px 0">
         <${Seg} value=${s.settings.theme} onChange=${(v) => setSettings({ theme: v })} options=${[
           { value: 'light', icon: 'sun', label: '' },
           { value: 'system', label: t('Auto') },
@@ -132,7 +132,7 @@ export function NewConvSheet({ initial = 'inperson' }) {
       <${Seg} value=${place} onChange=${setPlace} options=${[
         { value: 'inperson', label: t('En el mismo sitio') },
         { value: 'remote', label: t('A distancia') },
-        { value: 'one', label: t('Un solo móvil') },
+        { value: 'one', label: t('Un móvil') },
       ]} />
     </div>
     ${one ? html`<div class="field">

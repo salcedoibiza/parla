@@ -143,7 +143,7 @@ export function FaceScreen({ params }) {
     const on = active === side;
     const blocked = active && !on;
     // A la otra persona se le habla en su idioma: el icono basta, sin instrucciones que no entendería
-    return html`<section class=${`face-half ${side === 'you' ? 'other' : ''} ${on ? 'on' : ''}`} style=${`--fc:var(--m-${side === 'you' ? 'talk' : 'conv'})`} lang=${langInfo(l).bcp}>
+    return html`<section class=${`face-half ${side === 'you' ? 'other' : ''} ${on ? 'on' : ''}`} lang=${langInfo(l).bcp}>
       <div class="face-text" dir="auto"><div style=${isRtl(l) ? 'text-align:right' : ''}>
         ${shown || (turn.side || active ? html`<span class="dots big"><i></i><i></i><i></i></span>` : side === 'me' ? html`<span class="hint">${t('Toca tu micro y habla. La otra persona lo leerá en su idioma, en su lado de la pantalla.')}</span>` : html`<span class="hint">${hint}</span>`)}
         ${shown && !mine ? html`<div class="orig" dir="auto">${turn.text}</div>` : null}
@@ -161,14 +161,14 @@ export function FaceScreen({ params }) {
 
   return html`<div class="screen face">
     <div style="height:var(--safe-top);flex:none"></div>
+    <div style="height:8px;flex:none"></div>
     ${half('you')}
     <div class="face-bar">
       <button class="icon-btn" onClick=${leave} aria-label=${t('Salir')}><${Icon} name="x" /></button>
-      <span style="flex:1"></span>
       <button class="icon-btn" aria-pressed=${voice} onClick=${() => { if (voice) stopSpeaking(); setVoice(!voice); }} aria-label=${t('Leer en voz alta')}><${Icon} name=${voice ? 'volume' : 'volumeOff'} /></button>
     </div>
     <${LocalTrBanner} langs=${[langs.me, langs.you]} />
     ${half('me')}
-    <div style="height:var(--safe-bottom);flex:none;background:var(--surface)"></div>
+    <div style="height:calc(10px + var(--safe-bottom));flex:none"></div>
   </div>`;
 }

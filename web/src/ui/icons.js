@@ -67,11 +67,11 @@ export function Icon({ name, size = 24, stroke = 1.9, style = '' }) {
     dangerouslySetInnerHTML=${{ __html: P[name] || '' }}></svg>`;
 }
 
-/** Logotipo: dos bocadillos, dos personas (los mismos colores que el icono de la app). */
+/** Logotipo: dos bocadillos superpuestos. */
 export function Logo({ size = 36 }) {
   return html`<svg width=${size} height=${size} viewBox="0 0 108 108" aria-label="Parla">
-    <rect width="108" height="108" rx="30" fill="#1D4FD7" />
-    <path fill="#FF9A5C" d="M57,30 H67 A13,13 0 0 1 80,43 V68 L69,60 H57 A13,13 0 0 1 44,47 V43 A13,13 0 0 1 57,30 Z" />
-    <path fill="#fff" stroke="#1D4FD7" stroke-width="4" d="M41,44 H51 A13,13 0 0 1 64,57 V61 A13,13 0 0 1 51,74 H39 L28,82 V57 A13,13 0 0 1 41,44 Z" />
+    <rect width="108" height="108" rx="30" fill="var(--accent)" />
+    <path fill="var(--accent-ink)" fill-opacity="0.5" d="M57,30 H67 A13,13 0 0 1 80,43 V68 L69,60 H57 A13,13 0 0 1 44,47 V43 A13,13 0 0 1 57,30 Z" />
+    <path fill="var(--accent-ink)" stroke="var(--accent)" stroke-width="4" d="M41,44 H51 A13,13 0 0 1 64,57 V61 A13,13 0 0 1 51,74 H39 L28,82 V57 A13,13 0 0 1 41,44 Z" />
   </svg>`;
 }

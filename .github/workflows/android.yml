@@ -1,7 +1,7 @@
 name: Compilar app Android
 on:
   push:
-    branches: [main]
+    branches: [main, v0.5.1]
     paths:
       - 'android/**'
       - 'web/src/**'

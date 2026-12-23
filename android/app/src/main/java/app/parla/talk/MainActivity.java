@@ -39,8 +39,8 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://" + HOST;
 
     // Los mismos fondos que la web (--bg en styles.css)
-    static final String BG_LIGHT = "#F1F4F9";
-    static final String BG_DARK = "#0C1424";
+    static final String BG_LIGHT = "#FFFFFF";
+    static final String BG_DARK = "#0B0B0F";
 
     static final int REQ_MIC = 101;
     static final int REQ_WEB_PERM = 102;
@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         WebSettings s = web.getSettings();
+        // Se respeta la letra grande del móvil hasta el 150 %, que es hasta donde cabe todo sin pisarse
+        if (s.getTextZoom() > 150) s.setTextZoom(150);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);

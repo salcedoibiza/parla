@@ -3,11 +3,10 @@ import { html } from './h.js';
 import {
   store, emit, ACCENTS, currentScreen, navigate, closeSheet, popScreen, openSheet,
 } from '../core/store.js';
-import { uiLangId, t } from '../core/i18n.js';
-import { APK_URL, webBase } from '../core/config.js';
+import { uiLangId } from '../core/i18n.js';
 import { isRtl, lang as langInfo } from '../core/langs.js';
-import { setSystemBars, isApp, openUrl } from '../core/native.js';
-import { useStore, Toasts, DialogView, LangSheet, PhotoSheet, runBackGuard, QrCode } from './common.js';
+import { setSystemBars } from '../core/native.js';
+import { useStore, Toasts, DialogView, LangSheet, PhotoSheet, runBackGuard } from './common.js';
 import { Welcome } from './welcome.js';
 import { Home, MenuDrawer, NewConvSheet, NewTalkSheet } from './home.js';
 import { ConversationScreen } from './conversation.js';
@@ -21,8 +20,6 @@ import {
 } from './settings.js';
 import { FaceScreen } from './face.js';
 import { PhrasesSheet } from './phrases.js';
-import { SameWords } from './art.js';
-import { Icon } from './icons.js';
 import { InviteSheet, ParticipantsSheet, OutputSheet } from './session-ui.js';
 
 const SCREENS = {
@@ -70,6 +67,28 @@ function luminance([r, g, b]) {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
+function rgbToHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return [h, s, l];
+}
+
+function hsl(h, s, l) {
+  return `hsl(${Math.round(((h % 360) + 360) % 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+}
+
 export function applyTheme() {
   const st = store.settings;
   const dark = st.theme === 'dark' || (st.theme === 'system' && store.systemDark);
@@ -87,10 +106,14 @@ export function applyTheme() {
   root.style.setProperty('--accent-soft', `rgba(${rgb.join(',')},${dark ? 0.16 : 0.1})`);
   root.style.setProperty('--accent-soft-2', `rgba(${rgb.join(',')},${dark ? 0.28 : 0.2})`);
   root.style.setProperty('--accent-glow', `rgba(${rgb.join(',')},${dark ? 0.45 : 0.38})`);
+  // Segundo tono para los degradados: un poco más claro y desplazado de matiz
+  const [h, s, l] = rgbToHsl(rgb);
+  const second = s < 0.12 ? hsl(h, s, Math.min(0.92, l + (l > 0.5 ? -0.12 : 0.14))) : hsl(h + 22, Math.min(1, s * 1.02), Math.min(0.78, l + 0.08));
+  root.style.setProperty('--accent-2', second);
   const ui = uiLangId();
   root.lang = langInfo(ui).bcp;
   root.dir = isRtl(ui) ? 'rtl' : 'ltr';
-  setSystemBars(dark ? '#0C1424' : '#F1F4F9', !dark);
+  setSystemBars(dark ? '#0B0B0F' : '#FFFFFF', !dark);
 }
 
 export function handleBack() {
@@ -98,22 +121,6 @@ export function handleBack() {
   if (store.sheet) { closeSheet(); return true; }
   if (runBackGuard()) return true;
   return popScreen();
-}
-
-/** En pantallas grandes, la web explica al lado qué es Parla y cómo abrirla en el móvil. */
-function Desk() {
-  return html`<aside class="desk">
-    <${SameWords} />
-    <h1>${t('Cada uno en su móvil.')}<br />${t('Cada uno en su idioma.')}</h1>
-    <p>${t('Habla o escribe en tu idioma y los demás lo reciben en el suyo, al momento. Gratis y sin registrarse.')}</p>
-    <div class="get">
-      <div class="qr"><${QrCode} text=${webBase() || location.href} /></div>
-      <div>
-        <p>${t('Escanea el código para abrir Parla en tu móvil.')}</p>
-        ${APK_URL ? html`<button class="btn small ghost" onClick=${() => openUrl(APK_URL)}><${Icon} name="download" size=${18} />${t('Descargar para Android')}</button>` : null}
-      </div>
-    </div>
-  </aside>`;
 }
 
 export function App() {
@@ -147,8 +154,7 @@ export function App() {
     const Screen = SCREENS[top.name] || Home;
     content = html`<${Screen} key=${top.key} params=${top.params || {}} />`;
   }
-  return html`<div class=${`app-root ${isApp ? '' : 'web'}`}>
-    ${isApp ? null : html`<${Desk} />`}
+  return html`<div class="app-root">
     <div class="app-frame">
       ${content}
       ${sheet ? html`<${sheet} ...${s.sheet.params} />` : null}

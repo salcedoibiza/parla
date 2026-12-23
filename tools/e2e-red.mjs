@@ -1,4 +1,4 @@
-// Pruebas de la 0.5.0: cortes de red, reparto de idiomas, frases rápidas, cara a cara, PDF y web en ordenador.
+// Pruebas de la 0.5.0: cortes de red, reparto de idiomas, frases rápidas, cara a cara y PDF.
 import { chromium } from 'playwright';
 import fs from 'fs';
 import path from 'path';
@@ -188,13 +188,6 @@ try {
   await eva.click('.row:has-text("Dictado") .icon-btn');
   ok(/Lista: traduce/.test(await eva.innerText('.body')) && /Listo en tu idioma/.test(await eva.innerText('.body')), 'Se pueden preparar Gemini Nano y el dictado sin internet');
 
-  console.log('6) Web en ordenador');
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 }, locale: 'es-ES' });
-  const w = await ctx.newPage();
-  await w.goto(S.urls.web);
-  await w.waitForSelector('.desk h1');
-  await shot(w, '11-ordenador');
-  ok(await w.isVisible('.desk .qr svg'), 'En ordenador explica qué es y muestra el QR');
 } catch (e) {
   ok(false, e.message);
 }
